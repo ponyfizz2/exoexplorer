@@ -143,7 +143,7 @@ export function planetCard(d: DerivedPlanet, opts: CardOptions = {}): string {
     <dl class="planet-card__metrics">
       <div class="metric"><dt>Radius</dt><dd>${radius.value}<small>${radius.unit}${d.radiusInferred ? " est" : ""}</small></dd></div>
       <div class="metric"><dt>Mass</dt><dd>${mass.value}<small>${mass.unit}${d.massInferred ? " est" : ""}</small></dd></div>
-      <div class="metric"><dt>Distance</dt><dd style="font-size:11.5px">${formatLightYears(d.planet.sy_dist)}</dd></div>
+      <div class="metric"><dt>Distance</dt><dd style="font-size:23px">${formatLightYears(d.planet.sy_dist)}</dd></div>
       <div class="metric"><dt>${surfaceTemp ? "Surf / Eq temp" : "Equil. temp"}</dt><dd style="color:${temperatureColor(surfaceTemp ? d.planet.surfacetemp! : d.equilibriumTemp)}">${surfaceTemp ? `${surfaceTemp.value} K` : `${temp.value}<small>${temp.unit}</small>`}</dd></div>
     </dl>
     ${habitabilityBar(d)}
