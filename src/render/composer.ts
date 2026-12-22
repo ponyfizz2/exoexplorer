@@ -45,18 +45,24 @@ export function createComposer(
     composer,
     bloom,
     render: () => composer.render(),
-    setSize: (w: number, h: number) => composer.setSize(w, h),
+    setSize: (w: number, h: number) => {
+      composer.setSize(w, h);
+      bloom.resolution.set(w, h);
+    },
     dispose: () => {
-      composer.dispose();
-      bloom.dispose();
+      try { bloom.dispose(); } catch { /* ignore */ }
+      try { composer.dispose(); } catch { /* ignore */ }
     },
   };
 }
 
 /** Cheap capability probe used to decide whether bloom is affordable. */
 export function shouldUseBloom(): boolean {
-  const small = Math.min(window.innerWidth, window.innerHeight) < 900;
+  if (typeof window === "undefined") return false;
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
   const cores = navigator.hardwareConcurrency ?? 4;
-  const coarse = window.matchMedia("(pointer: coarse)").matches;
-  return !(small && coarse) && cores >= 4;
+  // Allow soft bloom on standard desktops/laptops (including 60 Hz displays);
+  // only skip it on small, low-core touch devices.
+  return !(small && coarse && cores < 4);
 }

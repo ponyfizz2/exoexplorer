@@ -1,8 +1,6 @@
 # EXOEXPLORER
 
-**Every confirmed exoplanet, explorable.** A live, real-data console for the 6,366 worlds humanity has confirmed beyond the Solar System — mapped in true 3D, rendered procedurally, and scored with published astrophysics.
-
-A complete rebuild of an earlier single-file prototype, with the science, the rendering, and the data pipeline all replaced.
+**Every confirmed exoplanet, explorable.** A real-time, real-data console for the 6,366 worlds humanity has confirmed beyond the Solar System — mapped in true Galactic 3D coordinates, rendered with custom GLSL shaders, and scored with published astrophysics.
 
 ---
 
@@ -10,151 +8,131 @@ A complete rebuild of an earlier single-file prototype, with the science, the re
 
 | View | What you get |
 | --- | --- |
-| **Galaxy Map** | All 6,366 planets placed in real galactic coordinates, orbitable in 3D, recolourable by type / temperature / method / era / habitability, with a discovery-year time machine that replays the history of the field from 1992 to today. |
-| **Atlas** | The browsable catalogue — filter by type, discovery method, distance, habitable zone, rocky size. |
-| **Analytics** | Discovery timeline stacked by method, mass–radius diagram with the Chen & Kipping relation overlaid, orbit-vs-temperature, host-star diagram, method breakdown. Brush-drag any chart to zoom. |
-| **Habitable Worlds** | The Goldilocks List — a ranked shortlist with a fully explained score. |
-| **Archive** | The sortable raw table with per-row derived values, exportable to CSV. |
+| **Galaxy Map** | All 6,366 planets placed in true J2000 → Galactic coordinates `(l, b, d)`, orbitable in 3D, recolourable by type / temperature / method / era / habitability, with toggleable Milky Way plane, **observational survey bias cones** (Kepler, K2, TESS, OGLE), Sol → target distance ruler, and a live discovery-year Time Machine. |
+| **Atlas** | The browsable catalogue — debounced search, type, method, habitable zone, rocky size, **JWST / Spectroscopy** filter, Solar System entries, and **Compare** toggles on every card. |
+| **Analytics** | Discovery timeline stacked by method, mass–radius diagram with the Chen & Kipping relation overlaid, **scientific reference bands** (Fulton Radius Valley & Neptunian Desert), optional **Solar System overlay**, and **linked 2D ↔ 3D brushing** that highlights brushed worlds live in the Galaxy Map. |
+| **Habitable Worlds** | The Goldilocks List — ranked shortlist synced with the Time Machine year, with Compare buttons and transparent habitability scores. |
+| **Archive** | Fast searchable, sortable raw table with per-row derived physics (including insolation and spectroscopy counts), exportable to CSV. |
 
-**Click versus drag.** The 3D map shares its mouse button with the orbit controls, so a selection only fires when the pointer travels 5 px or less between press and release. Dragging to rotate the camera never opens a dossier.
+**Guided Tours** in the top console bar offer one-click astrophysical stories:
+- **TRAPPIST-1** — 7-world compact resonant chain inside 0.06 AU
+- **51 Pegasi b (1995)** — rewinds the Time Machine to the first exoplanet around a Sun-like star
+- **JWST Targets** — filters to worlds with transmission/emission spectra (uses NASA Archive `pl_ntranspec` / `pl_nespec` counts when live, or transparently falls back to 22 iconic published Cycle 1–3 targets on the offline snapshot)
+- **Closest Earth-Sized** — linear 200 pc bubble with rocky worlds and distance ruler
+- **Kepler Bias Cone** — flies to Cygnus (`l ≈ 76.3°, b ≈ +13.0°`) with survey cones enabled
 
-Click any world for a **dossier**: a to-scale 3D system view with the real habitable zone drawn as geometry, a physical profile, an Earth-similarity breakdown, a size comparison, and honest interstellar travel times.
+**Compare Worlds Drawer** lets you compare up to **4 worlds side by side** plus an optional **Earth baseline**, pairing scaled visual discs and habitable-zone strips with a crisp metrics table.
 
----
+**World Dossier (System View)** opens an interactive 3D Keplerian system view with:
+- Smooth camera presets (**Orbit view**, **Close-up**, **Wide system**)
+- Clickable planet-picker pills for multi-planet architectures (e.g. TRAPPIST-1)
+- Orbital speed slider (`0×`–`10×`) and Pause/Resume
+- **Live Transit Light-Curve preview** synchronized to the 3D orbital phase (`0.0` = mid-transit)
+- Physical profile (including **derived insolation** and **Solar System surface temperature**), Kopparapu habitable-zone readout, Schulze-Makuch ESI breakdown, **JWST / Spectroscopy badge**, **Resonance / Multi-planet chain** indicator, size comparison, and honest interstellar travel times.
 
-## What makes it more than a catalogue
-
-### The data pipeline is built to survive
-
-The NASA Exoplanet Archive TAP endpoint **sends no Access-Control-Allow-Origin header**, so a browser cannot call it directly. That single fact is why static clones of this app end up depending on public CORS proxies that rate-limit and die.
-
-This project solves it properly, with three fallbacks:
-
-1. **\`/api/planets\`** — a Vercel serverless function that proxies the archive, validates the response, and caches it at the CDN edge for 6 hours (with stale-while-revalidate). The client can only *narrow* the column list; it can never inject ADQL.
-2. **\`/snapshot.json\`** — a build-time snapshot of 6,366 real planets committed to the repo, so the site stays fully functional even if the archive is down.
-3. **\`localStorage\`** — the last successful payload, so repeat visits are instant and offline works.
-
-The UI always states which source it is showing.
-
-### The science is real, and labelled as such
-
-No invented heuristics. Every derived number cites its source:
-
-- **Habitable zones** — Kopparapu et al. (2014) piecewise polynomial fits in stellar effective temperature, with the Seager et al. (2013) closed form as a fallback. Both the conservative (runaway greenhouse → maximum greenhouse) and optimistic (recent Venus → early Mars) boundaries are computed; the conservative zone decides membership, the optimistic zone softens the verdict.
-- **Stellar luminosity** — catalogued value, else Stefan–Boltzmann from radius and temperature, else a main-sequence mass–luminosity relation. Flagged *est* when inferred.
-- **Earth Similarity Index** — Schulze-Makuch et al. (2011), as a weighted geometric mean over whichever of radius / density / escape velocity / temperature can actually be computed.
-- **Missing masses** — Chen & Kipping (2017) forecaster mass–radius relation, used *only* where a value is genuinely absent, and always rendered differently from measured data.
-- **Habitability index** — a transparent weighted composite (habitable-zone position 34%, Earth similarity 28%, insolation received 20%, rocky body 10%, host-star stability 8%), displayed with its full breakdown rather than as a bare number. Habitable-zone position dominates on purpose: a world parked just outside the inner edge is a near-miss, not a 97/100 candidate.
-- **Equilibrium temperatures** — the catalogued value where present, otherwise derived from insolation (T = 255 K · S^0.25) before falling back to the zero-albedo Stefan-Boltzmann form. That ordering matters: for TRAPPIST-1 e the naive formula returns ~3,700 K, which would rank a temperate world as molten, while the insolation route gives 228 K and an ESI of 0.987 — matching the published value of 0.99.
-
-### The rendering is generated, not downloaded
-
-Every world is built from its own physics: palette from equilibrium temperature and class, terrain from seeded fractal noise, independently rotating cloud decks, molten emissive cracks, ring systems, and a stellar photosphere with granulation. The same seed always produces the same planet, so a world looks identical on every visit.
-
-The Solar System is included as first-class data in the same shape as the exoplanet feed, so it flows through the same filters, charts and renderer.
+**URL-shareable state** persists your view, selected planet, filters, toggles, active tour, compare picks, and 3D camera position via debounced `history.replaceState` hash/query params.
 
 ---
 
-## Stack
+## Science & Physics
 
-- **Vite** + **TypeScript** (strict), no framework — the DOM is built directly, keeping the app bundle at ~44 KB gzipped plus Three.js.
-- **Three.js** for the 3D map and system views, with a hand-written additive point shader for the 6,366-world cloud and adaptive bloom that disables itself if frame time slips.
-- **Canvas + SVG** for the charts — thousands of marks on a DPR-aware canvas, crisp axes in SVG. No charting library.
-- **Vercel** serverless function for the archive proxy.
+Every derived number cites its published source:
 
----
-
-## Running it
-
-    npm install
-    npm run dev        # http://127.0.0.1:5173
-
-    npm run build      # typecheck + production bundle to dist/
-    npm run preview    # serve the built bundle
-
-\`npm run dev\` runs Vite alone, so \`/api/planets\` does not exist and the app falls back to the bundled snapshot — the "Reduced mode" notice in that case is expected. To exercise the real pipeline locally, use \`vercel dev\` instead.
-
-Refresh the committed snapshot from the live archive:
-
-    npm run fetch:snapshot
-
-Browser smoke test, with a dev server running on port 5173:
-
-    node scripts/verify/smoke.mjs
+- **Galactic Coordinate Transform** — Exact J2000 equatorial `(RA, Dec)` to Galactic `(l, b)` rotation (`α_NGP = 192.85948°`, `δ_NGP = 27.12825°`, `l_NCP = 122.93192°`).
+- **Habitable Zones** — Kopparapu et al. (2014) piecewise polynomial fits (conservative runaway → maximum greenhouse vs optimistic recent Venus → early Mars), with a corrected Seager et al. (2013) fallback outside 2600–7200 K where conservative bounds always lie strictly inside optimistic bounds.
+- **Earth Similarity Index (ESI)** — Schulze-Makuch et al. (2011) weighted geometric mean using published exponents (`radius: 0.57`, `density: 1.07`, `escape: 0.70`, `temp: 5.58`).
+- **Keplerian Orbit Solver** — Newton–Raphson solver for Kepler's Equation (`M = E − e sin E`) placing the host star at the ellipse focus (`c = a·e`, `b = a√(1 − e²)`) so planets accelerate naturally at perihelion and slow at aphelion.
+- **Transit Depth** — Computed directly as `(R_p / R_*)² × 10⁶` ppm and rendered with a live limb-darkened curve.
+- **Missing Masses** — Chen & Kipping (2017) forecaster mass–radius relation, always marked *est* when inferred.
+- **Equilibrium Temperature & Insolation** — Uses catalogued values where measured, otherwise derives insolation from luminosity and semi-major axis, and computes `T_eq = 255 K · S^0.25` before falling back to Stefan–Boltzmann.
 
 ---
 
-## Deploying
+## Real-Time GLSL Rendering
 
-The repo is Vercel-ready. Import it, or:
-
-    vercel --prod
-
-\`vercel.json\` sets the Vite framework preset, long-lived caching for hashed assets, a SPA rewrite, and security headers. \`api/planets.js\` is picked up automatically as a serverless function.
+- **Custom Planetary Shaders** (`SystemView`) — Real-time WebGL GLSL `ShaderMaterial` with seamless 3D spherical noise, animated cloud shell modulation, Rayleigh/Mie Fresnel atmosphere limb glow, ring shadows, strict night-side terminator lighting (lava fissures only on ultra-hot worlds; subtle city lights only on rare temperate habitable worlds), and animated stellar photosphere granulation. Deterministic seeded PRNG ensures every planet looks identical on every visit with zero main-thread texture stalls.
+- **Attribute-Only Galaxy Filtering & Brushing** — All 6,366 worlds live in a single persistent GPU buffer; search, sliders, Time Machine scrubbing, and chart brushing update point attributes cleanly without tearing down WebGL geometry.
+- **Survey Bias Cones** — Subtle translucent 3D volumes for Kepler (Cygnus), K2 (ecliptic fields), TESS, and OGLE (Galactic Bulge).
 
 ---
 
-## Project layout
+## Why the Exoplanet Cloud Is Lopsided (Corrected Coordinates)
 
-    api/planets.js              NASA TAP proxy: allow-list, retries, edge cache
-    scripts/build-fallback.mjs  Builds public/snapshot.json from the live archive
-    scripts/verify/smoke.mjs    Playwright smoke test across all five views
-    src/lib/astronomy.ts        Habitable zones, ESI, mass-radius, classification
-    src/lib/client.ts           Three-tier data loader
-    src/render/galaxy.ts        3D map of every confirmed planet
-    src/render/system.ts        To-scale system view with the real habitable zone
-    src/render/planetTextures.ts Procedural surfaces, clouds, emissive maps
-    src/render/charts.ts        Canvas + SVG analytics
-    src/render/structure.ts     Schematic Milky Way and distance rings
-    src/ui/detail.ts            The planet dossier
-    src/main.ts                 Application controller
+In the real J2000 → Galactic transform, the Milky Way's thin disk has a scale height of ~300 pc, so a local census forms a thick wedge rather than a thin sheet — and observational selection bias dominates the shape:
 
-### The map's design rule: non-data is never a dot
-
-Every individual point on the Galaxy Map is a **confirmed planet**. Nothing else is dot-shaped:
-
-- The **Milky Way** is a single translucent grey disc lying on the true galactic equator: four logarithmic spiral arms (two dominant, two weaker spurs) with dust lanes, a faint bulge at the centre, fading to nothing at the rim. Drawn as continuous soft strokes, never dots — an earlier revision scattered ~11,600 decorative star sprites across the map, which competed directly with the real data and made the picture unreadable.
-- **Brightness is calibrated, not eyeballed.** The plane's opacity is set so the open-sky background sits at 12.9/255 against a 9.2 baseline, while the exoplanet points hold at 75.6/255 — so not one of 6,372 worlds is dulled by the scenery behind it. An earlier attempt at 0.42 opacity tripled the background and the data stopped reading.
-- **Distance rings** are faint hairlines with labels, shown only alongside the galaxy.
-- The **Milky Way is hidden by default** (View → Show). Every dot is a confirmed planet; the galaxy is scenery you switch on for reference.
-- The **Sun** is the origin, marked "Sol". It is the coordinate system, not a data point.
-- The **24 nearest real stars** (within 16 pc) are the one exception, and they are catalogued objects rather than decoration.
-
-The grey disc is **not measured data** — the archive provides position, not an image. It is drawn on the physically meaningful plane so you can see for yourself which worlds sit in the disk.
-
-### Distance scale, and a bug worth recording
-
-The map's first "local" mode was linear to 400 pc and **clamped everything beyond it to the rim**. 2,935 of 6,238 worlds with a measured distance — 47% — are further than 400 pc, so almost half the catalogue stacked on one single scene radius and rendered as a hollow sphere.
-
-That is fixed. Distance now maps through `asinh(d / 100 pc)`, which is near-linear close in and logarithmic far out with a smooth derivative, so there is no kink at the transition. Measured across the real catalogue: p10 → 6 pc, p25 → 13, median 359 pc → 28, p90 1338 pc → 45, and the furthest at 8 kpc → 70 of a 74-unit radius. Worlds within 0.5 units of the outermost radius went from **2,935 to 6**.
-
-Three modes are offered: **All distances** (the asinh map, default), **Within 200 pc** (strictly linear, with anything further hidden rather than stacked), and **Logarithmic** (widest view, at the cost of crowding the near field).
-
-### Why the exoplanets are not all in the galactic plane
-
-They should not be, and the map shows the real reason. Measured across all 6,366 planets:
-
-| | |
+| Region | Galactic Direction |
 | --- | --- |
-| Median height above the plane | 196 pc |
-| Within ±300 pc (the thin disk's scale height) | 58.3% |
-| Galactic latitude of the **Kepler** field (2,755 planets) | +44.2° |
-| Galactic latitude of **everything else** (3,611 planets) | −6.1° |
+| **Kepler field (Cygnus)** | **l ≈ 76.3°, b ≈ +13.0°** *(note: its J2000 declination is +44.2°, not its Galactic latitude!)* |
+| **Galactic Centre (Sgr A\*)** | l = 0°, b = 0° (8.15 kpc from Sol along `+x`) |
+| **OGLE Bulge field** | l ≈ 0°, b ≈ −3° |
 
-The Milky Way's thin disk has a scale height of about 300 pc, which from the Sun's vantage 8.15 kpc out subtends only ~2.1° of latitude. The survey volume is roughly 700 pc across but the disk is only ~600 pc thick, so a local census is inherently a thick wedge — not a thin sheet.
-
-The dominant reason the cloud looks lopsided is **Kepler**: 43% of all confirmed planets sit in one patch of sky at +44° latitude, because Kepler stared at a single star field chosen for low dust extinction. Everything else clusters near the plane at −6°. That off-plane plume is observational bias made visible, and the app says so in the sidebar.
+Earlier docs confused Kepler's **+44.2° declination** with Galactic latitude. The corrected transform places the Kepler plume accurately at **b ≈ +13.0°** above the Galactic plane (`l ≈ 76.3°`), right where astronomers actually pointed the spacecraft.
 
 ---
 
-## Accessibility and performance
+## Data Pipeline
 
-- Full keyboard navigation, including arrow keys across the tab bar and \`Escape\` to close a dossier. Press \`/\` to jump to search.
-- \`prefers-reduced-motion\` is respected — the starfield stops drifting and orbit animation halts.
-- The 3D scenes pause when the tab is hidden, and drop post-processing if they cannot hold roughly 45 fps.
-- Colour is never the only signal: planet class, habitable-zone status and detection confidence all carry text labels.
+The NASA Exoplanet Archive TAP endpoint sends no `Access-Control-Allow-Origin` header. Exoexplorer uses a three-tier resilient pipeline:
 
-## Data credit
+1. **`/api/planets`** — Vercel serverless proxy with strict column allow-list (including `pl_ntranspec`, `pl_nespec`, `st_lum`, `pl_dens`, `pl_orbincl`, `pl_controv_flag`, and discovery metadata), bounded LRU cache, retries, and edge CDN caching.
+2. **`/snapshot.json`** — Build-time fallback snapshot of 6,366 confirmed worlds committed in the repo.
+3. **`localStorage`** — Cached client payload for instant repeat loads and offline browsing.
+
+---
+
+## Running & Testing
+
+```bash
+npm install
+npm run dev             # http://127.0.0.1:5173 (falls back to snapshot.json)
+npm run typecheck       # strict TypeScript check
+npm test                # astronomy & API unit tests (node:test)
+npm run build           # typecheck + production bundle to dist/
+npm run preview         # serve dist/ locally
+npm run fetch:snapshot  # refresh public/snapshot.json from NASA TAP
+```
+
+---
+
+## Project Layout
+
+```
+api/planets.js              NASA TAP proxy: allow-list, LRU cache, retries
+scripts/build-fallback.mjs  Builds public/snapshot.json from the live archive
+tests/                      Unit tests for astronomy, transforms & API helpers
+src/lib/astronomy.ts        Galactic transform, Kepler solver, Kopparapu HZ, ESI, transit depth
+src/lib/client.ts           Three-tier data loader
+src/lib/types.ts            Domain types (NASA ps schema + derived physics)
+src/data/solarSystem.ts     Solar System worlds with measured surface temperatures
+src/render/galaxy.ts        3D Galactic map, survey cones, ruler, damped fly-to, attribute filtering
+src/render/structure.ts     Galactic plane disc (Sol at origin, Sgr A* at 8.15 kpc) & rings
+src/render/system.ts        Keplerian 3D system view with custom GLSL shaders
+src/render/planetTextures.ts Procedural fallback palettes & deterministic surface generator
+src/render/charts.ts        Analytics charts, ref bands, Solar overlay, brushing, transit curve & compare strip
+src/ui/detail.ts            World dossier, live transit curve loop, camera presets & travel calculator
+src/ui/compare.ts           Side-by-side Compare Worlds drawer
+src/ui/tours.ts             1-click Guided Tours bar
+src/ui/shortcuts.ts         `?` Keyboard shortcuts modal
+src/ui/urlState.ts          Debounced URL hash/query state persistence
+src/ui/dom.ts               Pure presentation helpers, badges & cards
+src/main.ts                 Application controller
+```
+
+---
+
+## Keyboard Shortcuts & Accessibility
+
+Press **`?`** anywhere to open the full shortcuts modal:
+
+- **`/`** — Focus search in the active view (Galaxy, Atlas, or Archive)
+- **`1`–`5`** — Switch views (Galaxy, Atlas, Analytics, Habitable Worlds, Archive)
+- **`c`** — Toggle Compare Worlds drawer
+- **`Space`** — Pause/resume orbital motion inside the world dossier
+- **`O` / `Z` / `W`** — Orbit view / Close-up / Wide system camera presets
+- **`Esc`** — Close modal, dossier, or Compare drawer
+- **`prefers-reduced-motion`** — Halts starfield drift, auto-playback, fly-to swoops, and live transit animation loops
+
+## Data Credit
 
 Planet data from the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/), operated by Caltech under contract with NASA. This project is not affiliated with or endorsed by NASA.
 

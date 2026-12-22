@@ -1,7 +1,7 @@
 /** Inline SVG icon set — no icon font, no network request, full styling control. */
 
 const wrap = (path: string, extra = ""): string =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${path}</svg>`;
+  `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${path}</svg>`;
 
 /** Icons — all 24x24, stroked, no external font. */
 export const ICONS = {
@@ -26,6 +26,15 @@ export const ICONS = {
   expand: wrap('<path d="M9 3H4v5M15 3h5v5M9 21H4v-5M15 21h5v-5"/>'),
   reset: wrap('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4.5V10h5.5"/>'),
   filter: wrap('<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'),
+  compare: wrap('<rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M10 9h4M10 15h4"/>'),
+  compass: wrap('<circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/>'),
+  sparkles: wrap('<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'),
+  keyboard: wrap('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M7 16h10"/>'),
+  activity: wrap('<polyline points="2 12 6 12 9 4 13 20 16 12 22 12"/>'),
+  check: wrap('<polyline points="20 6 9 17 4 12"/>'),
+  plus: wrap('<path d="M12 5v14M5 12h14"/>'),
+  link: wrap('<path d="M10 13a5 5 0 0 0 7.5.5l2.5-2.5a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5L4 13a5 5 0 0 0 7 7l1.5-1.5"/>'),
+  trash: wrap('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>'),
 };
 
 export type IconName = keyof typeof ICONS;

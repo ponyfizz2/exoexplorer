@@ -56,10 +56,11 @@ export function buildNearbyStars(): THREE.Group {
   const positions = new Float32Array(NEARBY_STARS.length * 3);
   const colours = new Float32Array(NEARBY_STARS.length * 3);
   NEARBY_STARS.forEach((star, i) => {
-    // Heliocentric galactic frame: +x toward the galactic centre, +z out of plane.
+    // Heliocentric galactic frame matching galaxy.ts heliocentric():
+    // +X -> galactic centre (l=0°, b=0°), +Y -> NGP (b=+90°), -Z -> l=+90°.
     positions[i * 3] = star.x * 0.185;
     positions[i * 3 + 1] = star.z * 0.185;
-    positions[i * 3 + 2] = star.y * 0.185;
+    positions[i * 3 + 2] = -star.y * 0.185;
     const c = new THREE.Color(starColorFor(star.teff));
     const brightness = Math.max(0.35, 1.1 - star.mag / 16);
     colours[i * 3] = c.r * brightness;
@@ -70,8 +71,15 @@ export function buildNearbyStars(): THREE.Group {
   geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
 
   const points = new THREE.Points(geometry, new THREE.PointsMaterial({
-    size: 0.5, sizeAttenuation: true, transparent: true, opacity: 0.7,
-    depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+    size: 0.9,
+    map: radialTexture("rgba(255,255,255,1.0)"),
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.78,
+    alphaTest: 0.01,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
   }));
   group.add(points);
 
@@ -116,20 +124,32 @@ export function radialTexture(inner: string): THREE.Texture {
  * "Sol" marker and the distance-ring ticks.
  */
 export function makeLabel(text: string, colour = "rgba(226,232,240,0.92)", scale = 1): THREE.Sprite {
+  const font = "600 28px ui-monospace, Menlo, monospace";
+  const measureCanvas = document.createElement("canvas");
+  const mctx = measureCanvas.getContext("2d")!;
+  mctx.font = font;
+  const textWidth = Math.ceil(mctx.measureText(text).width);
+  const width = Math.max(256, Math.ceil((textWidth + 56) / 16) * 16);
+  const height = 64;
+
   const canvas = document.createElement("canvas");
-  canvas.width = 256; canvas.height = 64;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = colour;
-  ctx.font = "600 30px ui-monospace, Menlo, monospace";
+  ctx.font = font;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 128, 34);
+  ctx.fillText(text, width / 2, height / 2 + 1);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: texture, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false,
+    map: texture, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false,
   }));
-  sprite.scale.set(7.2 * scale, 1.8 * scale, 1);
+  const aspect = width / height;
+  sprite.scale.set(1.8 * aspect * scale, 1.8 * scale, 1);
   return sprite;
 }

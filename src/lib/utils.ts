@@ -21,7 +21,11 @@ export const pcToLy = (pc: number) => pc * 3.261564;
 
 export function formatDistance(pc: number | null | undefined): string {
   if (pc === null || pc === undefined || !Number.isFinite(pc)) return "—";
-  if (pc < 1) return `${(pc * 1000).toFixed(0)} pc`;
+  if (pc === 0) return "0.00 pc";
+  if (pc > 0 && pc < 1) {
+    if (pc < 0.001) return `${pc.toExponential(1)} pc`;
+    return `${(pc * 1000).toFixed(0)} mpc`;
+  }
   return `${pc.toFixed(2)} pc`;
 }
 

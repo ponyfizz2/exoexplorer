@@ -147,7 +147,23 @@ export async function loadFleet(): Promise<LoadResult> {
 
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return { fleet: { ...(JSON.parse(raw) as CacheShape).fleet, meta: { source: "local cache", count: 0, fetchedAt: new Date().toISOString(), origin: "cache" } }, warnings };
+    if (raw) {
+      const parsed = JSON.parse(raw) as CacheShape;
+      if (parsed?.fleet?.planets?.length) {
+        return {
+          fleet: {
+            ...parsed.fleet,
+            meta: {
+              source: parsed.fleet.meta?.source ?? "local cache",
+              count: parsed.fleet.planets.length,
+              fetchedAt: parsed.fleet.meta?.fetchedAt ?? new Date().toISOString(),
+              origin: "cache",
+            },
+          },
+          warnings,
+        };
+      }
+    }
   } catch {
     // fall through
   }

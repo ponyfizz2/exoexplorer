@@ -1,13 +1,13 @@
-/** Presentation helpers. Pure functions returning HTML strings, plus a tiny DOM helper. */
+/** Presentation helpers. Pure functions returning HTML strings, plus tiny DOM helpers. */
 
 import { CLASS_COLORS, PLANET_CLASSES } from "../lib/astronomy";
 import type { DerivedPlanet, PlanetClass, TempBand } from "../lib/types";
-import { escapeHtml, formatDistance, formatLightYears, formatMass, formatPeriod, formatRadius, formatTemp, int, temperatureColor } from "../lib/utils";
+import { escapeHtml, formatLightYears, formatMass, formatRadius, formatTemp, int, temperatureColor } from "../lib/utils";
 import { ICONS, type IconName } from "./icons";
 import { paletteFor } from "../render/planetTextures";
 
 export const icon = (name: IconName, size = 13): string =>
-  `<span class="icon" style="width:${size}px;height:${size}px">${ICONS[name]}</span>`;
+  `<span class="icon" style="width:${size}px;height:${size}px;display:inline-flex">${ICONS[name]}</span>`;
 
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K, className?: string, html?: string,
@@ -16,6 +16,23 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className;
   if (html !== undefined) node.innerHTML = html;
   return node;
+}
+
+/** Curated iconic JWST Cycle 1–3 targets used only when snapshot lacks spectrum counts. */
+export const ICONIC_JWST_TARGETS = new Set<string>([
+  "TRAPPIST-1 b", "TRAPPIST-1 c", "TRAPPIST-1 d", "TRAPPIST-1 e", "TRAPPIST-1 f", "TRAPPIST-1 g",
+  "WASP-39 b", "WASP-96 b", "WASP-18 b", "WASP-107 b", "WASP-43 b", "WASP-121 b",
+  "K2-18 b", "LHS 1140 b", "55 Cnc e", "TOI-270 d", "TOI-700 d",
+  "GJ 1214 b", "GJ 486 b", "GJ 1132 b", "HD 209458 b", "HD 189733 b",
+]);
+
+export function spectraCount(d: DerivedPlanet): number {
+  return (d.planet.pl_ntranspec ?? 0) + (d.planet.pl_nespec ?? 0);
+}
+
+export function hasSpectraData(d: DerivedPlanet, allowCuratedFallback = false): boolean {
+  if (spectraCount(d) > 0) return true;
+  return allowCuratedFallback && ICONIC_JWST_TARGETS.has(d.planet.pl_name);
 }
 
 export const CLASS_BLURB: Record<PlanetClass, string> = {
@@ -34,7 +51,7 @@ export const TEMP_BAND_STYLE: Record<TempBand, string> = {
   Frigid: "chip--violet", Unknown: "",
 };
 
-/** A disc that reads as a world: class colour for exotic types, palette for the rest. */
+/** A disc that reads as a world: palette derived from class, temperature & radius. */
 export function swatchStyle(d: DerivedPlanet): string {
   const palette = paletteFor(d.cls, d.equilibriumTemp, d.radiusEarth, d.id);
   const c = (rgb: [number, number, number]) => `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
@@ -65,6 +82,28 @@ export function confidenceChip(d: DerivedPlanet): string {
   return "";
 }
 
+export function spectraChip(d: DerivedPlanet, curatedFallback = false): string {
+  const trans = d.planet.pl_ntranspec ?? 0;
+  const em = d.planet.pl_nespec ?? 0;
+  const total = trans + em;
+  if (total > 0) {
+    const parts: string[] = [];
+    if (trans > 0) parts.push(`${trans} trans`);
+    if (em > 0) parts.push(`${em} em`);
+    return `<span class="chip chip--jwst" title="Spectroscopy records from NASA Exoplanet Archive: ${escapeHtml(parts.join(", "))}">${icon("sparkles", 11)}JWST / Spectra · ${total}</span>`;
+  }
+  if (curatedFallback && ICONIC_JWST_TARGETS.has(d.planet.pl_name)) {
+    return `<span class="chip chip--jwst" title="Published JWST spectroscopy target (spectrum counts are not in the bundled offline snapshot)">${icon("sparkles", 11)}JWST Target</span>`;
+  }
+  return "";
+}
+
+export function systemChainChip(systemSize: number): string {
+  if (systemSize < 3) return "";
+  const label = systemSize >= 5 ? `${systemSize}-world chain` : `${systemSize}-planet system`;
+  return `<span class="chip chip--info" title="Multi-planet system with ${systemSize} confirmed worlds">${icon("orbit", 11)}${label}</span>`;
+}
+
 export function habitabilityBar(d: DerivedPlanet): string {
   const score = d.habitability;
   const color = score >= 60 ? "linear-gradient(90deg,#34d399,#22d3ee)"
@@ -76,27 +115,40 @@ export function habitabilityBar(d: DerivedPlanet): string {
   </div>`;
 }
 
-export function planetCard(d: DerivedPlanet): string {
+export interface CardOptions {
+  compared?: boolean;
+  curatedJwstFallback?: boolean;
+  systemSize?: number;
+}
+
+export function planetCard(d: DerivedPlanet, opts: CardOptions = {}): string {
   const mass = formatMass(d.massEarth);
   const radius = formatRadius(d.radiusEarth);
   const temp = formatTemp(d.equilibriumTemp);
-  return `<button class="planet-card" data-planet="${escapeHtml(d.id)}" type="button" style="--card-glow:${CLASS_COLORS[d.cls]}22">
+  const surfaceTemp = d.planet.surfacetemp !== undefined ? formatTemp(d.planet.surfacetemp) : null;
+  const compared = opts.compared === true;
+  const spectraBadge = spectraChip(d, opts.curatedJwstFallback);
+  const chainBadge = opts.systemSize && opts.systemSize >= 3 ? systemChainChip(opts.systemSize) : "";
+  return `<div class="planet-card" data-planet="${escapeHtml(d.id)}" role="button" tabindex="0" style="--card-glow:${CLASS_COLORS[d.cls]}22" aria-label="Open dossier for ${escapeHtml(d.planet.pl_name)}">
     <div class="planet-card__top">
       <div class="planet-swatch" style="${swatchStyle(d)}"></div>
-      <div style="min-width:0">
+      <div style="min-width:0;flex:1">
         <div class="planet-card__name">${escapeHtml(d.planet.pl_name)}</div>
         <div class="planet-card__host">${escapeHtml(d.planet.hostname)} · ${escapeHtml(d.planet.discoverymethod)}</div>
       </div>
+      <button class="compare-toggle${compared ? " active" : ""}" type="button" data-compare="${escapeHtml(d.id)}" aria-pressed="${compared}" title="${compared ? "Remove from comparison" : "Add to Compare drawer"}">
+        ${icon(compared ? "check" : "compare", 11)}<span>${compared ? "Added" : "Compare"}</span>
+      </button>
     </div>
     <dl class="planet-card__metrics">
       <div class="metric"><dt>Radius</dt><dd>${radius.value}<small>${radius.unit}${d.radiusInferred ? " est" : ""}</small></dd></div>
       <div class="metric"><dt>Mass</dt><dd>${mass.value}<small>${mass.unit}${d.massInferred ? " est" : ""}</small></dd></div>
       <div class="metric"><dt>Distance</dt><dd style="font-size:11.5px">${formatLightYears(d.planet.sy_dist)}</dd></div>
-      <div class="metric"><dt>Equil. temp</dt><dd style="color:${temperatureColor(d.equilibriumTemp)}">${temp.value}<small>${temp.unit}</small></dd></div>
+      <div class="metric"><dt>${surfaceTemp ? "Surf / Eq temp" : "Equil. temp"}</dt><dd style="color:${temperatureColor(surfaceTemp ? d.planet.surfacetemp! : d.equilibriumTemp)}">${surfaceTemp ? `${surfaceTemp.value} K` : `${temp.value}<small>${temp.unit}</small>`}</dd></div>
     </dl>
     ${habitabilityBar(d)}
-    <div class="card-badges">${classChip(d)}${hzChip(d)}${confidenceChip(d)}</div>
-  </button>`;
+    <div class="card-badges">${classChip(d)}${hzChip(d)}${confidenceChip(d)}${spectraBadge}${chainBadge}</div>
+  </div>`;
 }
 
 export function headerStats(stats: {
@@ -112,23 +164,30 @@ export function headerStats(stats: {
   return pills.map((p) => `<div class="stat-pill ${p.cls}"><b>${p.value}</b><span>${p.label}</span></div>`).join("");
 }
 
-export function leaderRow(d: DerivedPlanet, rank: number): string {
+export function leaderRow(d: DerivedPlanet, rank: number, opts: CardOptions = {}): string {
   const radius = formatRadius(d.radiusEarth);
   const temp = formatTemp(d.equilibriumTemp);
-  return `<button class="leader-row" data-planet="${escapeHtml(d.id)}" type="button">
+  const compared = opts.compared === true;
+  const spectraBadge = spectraChip(d, opts.curatedJwstFallback);
+  return `<div class="leader-row" data-planet="${escapeHtml(d.id)}" role="button" tabindex="0" aria-label="Open dossier for ${escapeHtml(d.planet.pl_name)}">
     <div class="leader-rank">${rank}</div>
     <div style="min-width:0">
       <div class="leader-name">${escapeHtml(d.planet.pl_name)}</div>
-      <div class="leader-host">${escapeHtml(d.planet.hostname)} · ${escapeHtml(d.star.spectralClass)} · ${d.cls}</div>
-      <div class="card-badges" style="margin-top:6px">${hzChip(d)}${confidenceChip(d)}</div>
+      <div class="leader-host">${escapeHtml(d.planet.hostname)} · ${escapeHtml(d.star.spectralClass)} · ${d.cls} · ${d.planet.disc_year}</div>
+      <div class="card-badges" style="margin-top:6px">${hzChip(d)}${confidenceChip(d)}${spectraBadge}</div>
     </div>
     <div class="leader-metrics">
       <span>R <b>${radius.value}${radius.unit}</b></span>
       <span>T<b>eq</b> <b>${temp.value} ${temp.unit}</b></span>
       <span>ESI <b>${d.esi === null ? "—" : d.esi.toFixed(2)}</b></span>
     </div>
-    <div class="leader-score"><b>${d.habitability.toFixed(0)}</b><span>Habitability</span></div>
-  </button>`;
+    <div class="leader-actions">
+      <button class="compare-toggle${compared ? " active" : ""}" type="button" data-compare="${escapeHtml(d.id)}" aria-pressed="${compared}" title="${compared ? "Remove from comparison" : "Add to Compare drawer"}">
+        ${icon(compared ? "check" : "compare", 11)}<span>${compared ? "Added" : "Compare"}</span>
+      </button>
+      <div class="leader-score"><b>${d.habitability.toFixed(0)}</b><span>HI</span></div>
+    </div>
+  </div>`;
 }
 
 export const sortOptions = [

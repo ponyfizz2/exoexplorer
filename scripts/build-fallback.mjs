@@ -19,11 +19,12 @@ const OUT = resolve(HERE, "../public/snapshot.json");
 
 const COLUMNS = [
   "pl_name", "hostname", "discoverymethod", "disc_year", "disc_facility",
+  "disc_telescope", "disc_locale", "disc_instrument",
   "sy_dist", "ra", "dec",
-  "pl_orbper", "pl_orbsmax", "pl_orbeccen",
-  "pl_rade", "pl_bmasse", "pl_eqt", "pl_insol",
-  "st_teff", "st_rad", "st_mass", "st_spectype",
-  "pl_controv_flag", "tran_flag", "rv_flag",
+  "pl_orbper", "pl_orbsmax", "pl_orbeccen", "pl_orbincl",
+  "pl_rade", "pl_bmasse", "pl_bmassj", "pl_dens", "pl_eqt", "pl_insol",
+  "st_teff", "st_rad", "st_mass", "st_spectype", "st_lum",
+  "pl_controv_flag", "pl_ntranspec", "pl_nespec",
 ];
 
 const QUERY =
@@ -52,7 +53,7 @@ const planets = rows.map((row) => {
     out[key] = typeof value === "number" ? value : Number.isFinite(Number(value)) ? Number(value) : String(value);
   }
   // Round the noisy floats so the snapshot stays small.
-  for (const key of ["sy_dist", "ra", "dec", "pl_orbper", "pl_orbsmax", "pl_orbeccen", "pl_rade", "pl_bmasse", "pl_eqt", "pl_insol", "st_teff", "st_rad", "st_mass"]) {
+  for (const key of ["sy_dist", "ra", "dec", "pl_orbper", "pl_orbsmax", "pl_orbeccen", "pl_orbincl", "pl_rade", "pl_bmasse", "pl_bmassj", "pl_dens", "pl_eqt", "pl_insol", "st_teff", "st_rad", "st_mass", "st_lum"]) {
     if (typeof out[key] === "number") out[key] = Number(out[key].toPrecision(7));
   }
   return out;
@@ -97,6 +98,7 @@ const payload = {
     source: "NASA Exoplanet Archive — Planetary Systems (ps), default_flag=1",
     endpoint: "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
     count: encoded.length,
+    columns: COLUMNS,
     encoded: Object.keys(dictionaries),
     fetchedAt: new Date().toISOString(),
   },

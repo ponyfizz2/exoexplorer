@@ -19,25 +19,28 @@
 
 const TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync";
 
-/** Requested but never rendered: dropping them trims ~13% of the payload. */
-const DROP_COLUMNS = ["pl_controv_flag", "tran_flag", "rv_flag"];
+/** Detection flags stripped from encoded payloads and meta.columns if requested. */
+const DROP_COLUMNS = ["tran_flag", "rv_flag"];
 
 /** Columns the client is allowed to request a subset of. */
 const ALLOWED_COLUMNS = [
   "pl_name", "hostname", "discoverymethod", "disc_year", "disc_facility", "disc_telescope",
+  "disc_locale", "disc_instrument",
   "sy_dist", "ra", "dec",
   "pl_orbper", "pl_orbsmax", "pl_orbeccen", "pl_orbincl",
   "pl_rade", "pl_bmasse", "pl_bmassj", "pl_dens", "pl_eqt", "pl_insol",
-  "st_teff", "st_rad", "st_mass", "st_spectype", "st_lum", "ttv_flag", "pl_ntranspec", "pl_nespec",
-  "disc_locale", "disc_instrument",
+  "st_teff", "st_rad", "st_mass", "st_spectype", "st_lum",
+  "pl_controv_flag", "ttv_flag", "pl_ntranspec", "pl_nespec",
 ];
 
 const DEFAULTS = [
   "pl_name", "hostname", "discoverymethod", "disc_year", "disc_facility",
+  "disc_telescope", "disc_locale", "disc_instrument",
   "sy_dist", "ra", "dec",
-  "pl_orbper", "pl_orbsmax", "pl_orbeccen",
-  "pl_rade", "pl_bmasse", "pl_eqt", "pl_insol",
-  "st_teff", "st_rad", "st_mass", "st_spectype",
+  "pl_orbper", "pl_orbsmax", "pl_orbeccen", "pl_orbincl",
+  "pl_rade", "pl_bmasse", "pl_bmassj", "pl_dens", "pl_eqt", "pl_insol",
+  "st_teff", "st_rad", "st_mass", "st_spectype", "st_lum",
+  "pl_controv_flag", "pl_ntranspec", "pl_nespec",
 ];
 
 const UPSTREAM_ATTEMPTS = 3;
@@ -103,6 +106,7 @@ function encodeDictionary(rows) {
   const planets = rows.map((row) => {
     const out = {};
     for (const key of Object.keys(row)) {
+      if (DROP_COLUMNS.includes(key)) continue;
       const value = row[key];
       if (value === null || value === undefined || value === "") continue;
       if (DICTIONARY_COLUMNS.includes(key)) {
@@ -168,9 +172,32 @@ function normalise(rows) {
  */
 const FRESH_MS = 6 * 60 * 60 * 1000;   // serve without question
 const STALE_MS = 48 * 60 * 60 * 1000;  // serve, but refresh in the background
+const MAX_CACHE_ENTRIES = 16;          // bounded LRU cache keyed by column list
 
-let cache = null;
-let inFlight = null;
+/** Bounded LRU cache: oldest entries sit first in Map iteration order. */
+const cache = new Map();
+/** Per-key in-flight upstream requests so distinct ?cols= never collide. */
+const inFlightByKey = new Map();
+
+function cacheGet(key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  // Promote to most-recently-used.
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry;
+}
+
+function cacheSet(key, entry) {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, entry);
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    cache.delete(oldestKey);
+  }
+}
+
+export { ALLOWED_COLUMNS, DEFAULTS, DROP_COLUMNS, MAX_CACHE_ENTRIES, cache, buildQuery, encodeDictionary };
 
 export default async function handler(req, res) {
   const requested = String(req.query?.cols ?? "")
@@ -184,37 +211,40 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
 
   const key = effective.join(",");
-  const age = cache && cache.key === key ? Date.now() - cache.storedAt : Infinity;
+  const entry = cacheGet(key);
+  const age = entry ? Date.now() - entry.storedAt : Infinity;
 
-  if (cache && cache.key === key && age < FRESH_MS) {
+  if (entry && age < FRESH_MS) {
     res.setHeader("X-Exo-Cache", "HIT");
     res.setHeader("X-Exo-Age", String(Math.round(age / 1000)));
     res.setHeader("Cache-Control", "public, max-age=3600");
-    return res.status(200).json({ ...cache.payload, meta: { ...cache.payload.meta, cache: "hit" } });
+    return res.status(200).json({ ...entry.payload, meta: { ...entry.payload.meta, cache: "hit" } });
   }
 
   // Stale but usable: answer now, refresh behind the scenes.
-  if (cache && cache.key === key && age < STALE_MS) {
-    if (!inFlight) {
-      inFlight = buildPayload(effective)
-        .then((payload) => { cache = { key, payload, storedAt: Date.now() }; })
+  if (entry && age < STALE_MS) {
+    if (!inFlightByKey.has(key)) {
+      const promise = buildPayload(effective)
+        .then((payload) => { cacheSet(key, { payload, storedAt: Date.now() }); })
         .catch(() => undefined)
-        .finally(() => { inFlight = null; });
+        .finally(() => { inFlightByKey.delete(key); });
+      inFlightByKey.set(key, promise);
     }
     res.setHeader("X-Exo-Cache", "STALE");
     res.setHeader("X-Exo-Age", String(Math.round(age / 1000)));
     res.setHeader("Cache-Control", "public, max-age=3600");
-    return res.status(200).json({ ...cache.payload, meta: { ...cache.payload.meta, cache: "stale" } });
+    return res.status(200).json({ ...entry.payload, meta: { ...entry.payload.meta, cache: "stale" } });
   }
 
-  // Cold. Collapse concurrent misses onto a single upstream request so a burst
-  // of traffic cannot stampede the archive.
+  // Cold. Collapse concurrent misses for the same key onto a single upstream request.
   try {
-    if (!inFlight) {
-      inFlight = buildPayload(effective).finally(() => { inFlight = null; });
+    let promise = inFlightByKey.get(key);
+    if (!promise) {
+      promise = buildPayload(effective).finally(() => { inFlightByKey.delete(key); });
+      inFlightByKey.set(key, promise);
     }
-    const payload = await inFlight;
-    cache = { key, payload, storedAt: Date.now() };
+    const payload = await promise;
+    cacheSet(key, { payload, storedAt: Date.now() });
     res.setHeader("X-Exo-Cache", "MISS");
     res.setHeader("X-Exo-Age", "0");
     res.setHeader("Cache-Control", "public, max-age=3600");

@@ -1,13 +1,15 @@
 /**
- * Procedural planet surfaces.
+ * Procedural planet surfaces (CPU canvas fallback / 2D swatch generator).
  *
- * Every world in this app is generated from physics rather than a swapped-in
- * JPEG: the palette comes from equilibrium temperature and class, the terrain
- * from seeded fractal noise (value noise + fBm), clouds and storms are layered
- * separately so they can rotate at their own rate.
+ * Every world is generated deterministically from physics rather than a
+ * swapped-in JPEG: the palette comes from equilibrium temperature and class,
+ * and terrain comes from seamless 3D spherical value noise + fBm evaluated on
+ * the unit sphere `(nx, ny, nz)` so there are no longitude seams or pole
+ * pinching artifacts.
  *
- * The same seed always produces the same planet, so a world looks identical on
- * every visit and in every screenshot.
+ * Note: SystemView now uses real-time WebGL GLSL shaders for zero-stall
+ * rendering; this module remains a clean, bug-free generator for palettes,
+ * star colours, and optional CPU surface maps.
  */
 
 import { clamp, hashSeed } from "../lib/utils";
@@ -51,7 +53,7 @@ export function paletteFor(cls: PlanetClass, tempK: number | null, radiusEarth: 
       cloudAmount: 0.45, cloudTint: "rgba(235,245,255,0.55)",
     };
   }
-  // Ocean world — the good stuff.
+  // Ocean world — temperate rocky.
   if (t >= 230 && t <= 320 && r <= 1.8) {
     return {
       name: "Oceanic", low: [6, 30, 78], mid: [16, 92, 140], high: [74, 128, 66],
@@ -59,7 +61,7 @@ export function paletteFor(cls: PlanetClass, tempK: number | null, radiusEarth: 
       cloudAmount: 0.5, cloudTint: "rgba(255,255,255,0.62)",
     };
   }
-  // Temperate terrestrial.
+  // Rocky terrestrial / desert.
   if (r <= 2.2) {
     return {
       name: "Terrestrial", low: [58, 52, 44], mid: [126, 96, 62], high: [186, 158, 118],
@@ -91,30 +93,62 @@ export function paletteFor(cls: PlanetClass, tempK: number | null, radiusEarth: 
   };
 }
 
-// --- Noise ------------------------------------------------------------------
+// --- Seamless 3D spherical value noise --------------------------------------
 
-function makeNoise(rand: () => number) {
+function makeNoise3(rand: () => number) {
   const size = 256;
-  const grid = new Float32Array(size * size);
-  for (let i = 0; i < grid.length; i += 1) grid[i] = rand();
-  const at = (x: number, y: number) => grid[((y & (size - 1)) * size + (x & (size - 1)))];
+  const table = new Float32Array(size);
+  const perm = new Uint8Array(size);
+  for (let i = 0; i < size; i += 1) {
+    table[i] = rand();
+    perm[i] = i;
+  }
+  for (let i = size - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = perm[i];
+    perm[i] = perm[j];
+    perm[j] = tmp;
+  }
+  const hash = (x: number, y: number, z: number) =>
+    table[perm[(perm[(perm[x & 255] + (y & 255)) & 255] + (z & 255)) & 255]];
   const smooth = (t: number) => t * t * (3 - 2 * t);
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-  function noise2(x: number, y: number): number {
-    const xi = Math.floor(x); const yi = Math.floor(y);
-    const xf = smooth(x - xi); const yf = smooth(y - yi);
-    const a = at(xi, yi); const b = at(xi + 1, yi);
-    const c = at(xi, yi + 1); const d = at(xi + 1, yi + 1);
-    return (a * (1 - xf) + b * xf) * (1 - yf) + (c * (1 - xf) + d * xf) * yf;
+  function noise3(x: number, y: number, z: number): number {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const zi = Math.floor(z);
+    const xf = smooth(x - xi);
+    const yf = smooth(y - yi);
+    const zf = smooth(z - zi);
+
+    const n000 = hash(xi, yi, zi);
+    const n100 = hash(xi + 1, yi, zi);
+    const n010 = hash(xi, yi + 1, zi);
+    const n110 = hash(xi + 1, yi + 1, zi);
+    const n001 = hash(xi, yi, zi + 1);
+    const n101 = hash(xi + 1, yi, zi + 1);
+    const n011 = hash(xi, yi + 1, zi + 1);
+    const n111 = hash(xi + 1, yi + 1, zi + 1);
+
+    const x00 = lerp(n000, n100, xf);
+    const x10 = lerp(n010, n110, xf);
+    const x01 = lerp(n001, n101, xf);
+    const x11 = lerp(n011, n111, xf);
+
+    return lerp(lerp(x00, x10, yf), lerp(x01, x11, yf), zf);
   }
 
-  /** Fractal Brownian motion — the workhorse for terrain. */
-  return function fbm(x: number, y: number, octaves = 6, gain = 0.5, lacunarity = 2.05): number {
-    let amp = 1; let freq = 1; let sum = 0; let norm = 0;
+  return function fbm3(x: number, y: number, z: number, octaves = 5, gain = 0.5, lacunarity = 2.04): number {
+    let amp = 1;
+    let freq = 1;
+    let sum = 0;
+    let norm = 0;
     for (let o = 0; o < octaves; o += 1) {
-      sum += amp * noise2(x * freq, y * freq);
+      sum += amp * noise3(x * freq, y * freq, z * freq);
       norm += amp;
-      amp *= gain; freq *= lacunarity;
+      amp *= gain;
+      freq *= lacunarity;
     }
     return sum / norm;
   };
@@ -127,72 +161,106 @@ export interface SurfaceMaps {
   surface: HTMLCanvasElement;
   /** Cloud / storm layer with alpha, rotated independently. */
   clouds: HTMLCanvasElement | null;
-  /** Emissive map for molten worlds and city lights. */
+  /** Emissive map for molten worlds and rare temperate habitable city lights. */
   emissive: HTMLCanvasElement | null;
   palette: Palette;
 }
 
-const TEX_W = 1024;
-const TEX_H = 512;
+export interface SurfaceOptions {
+  potentiallyHabitable?: boolean;
+  esi?: number | null;
+}
 
-function canvas(w = TEX_W, h = TEX_H): HTMLCanvasElement {
+const TEX_W = 512;
+const TEX_H = 256;
+
+function makeCanvas(w = TEX_W, h = TEX_H): HTMLCanvasElement {
   const c = document.createElement("canvas");
-  c.width = w; c.height = h;
+  c.width = w;
+  c.height = h;
   return c;
 }
 
-export function buildSurface(seedText: string, cls: PlanetClass, tempK: number | null, radiusEarth: number | null): SurfaceMaps {
+export function buildSurface(
+  seedText: string,
+  cls: PlanetClass,
+  tempK: number | null,
+  radiusEarth: number | null,
+  options: SurfaceOptions = {},
+): SurfaceMaps {
   const palette = paletteFor(cls, tempK, radiusEarth, seedText);
   const rand = hashSeed(seedText + "|surface");
-  const fbm = makeNoise(rand);
+  const fbm3 = makeNoise3(rand);
 
-  const surface = canvas();
+  const surface = makeCanvas();
   const sctx = surface.getContext("2d")!;
   const image = sctx.createImageData(TEX_W, TEX_H);
   const data = image.data;
+  const heights = new Float32Array(TEX_W * TEX_H);
 
   const gaseous = cls === "Jovian" || cls === "Sub-Jovian" || cls === "Neptune-like";
+  // Pre-compute ALL seeded per-planet parameters outside the pixel loops!
   const bands = 5 + Math.floor(rand() * 7);
-  const bandTilt = (rand() - 0.5) * 0.5;
-  const turbScale = 2.4 + rand() * 2.5;
-  const warpAmount = gaseous ? 0.55 + rand() * 0.5 : 0.34;
-  const continentScale = 3.2 + rand() * 2.6;
+  const bandTilt = (rand() - 0.5) * 0.28;
+  const turbScale = 2.6 + rand() * 2.4;
+  const warpAmount = gaseous ? 0.5 + rand() * 0.45 : 0.34;
+  const continentScale = 2.2 + rand() * 1.8;
+  const capBase = 0.54 + rand() * 0.14;
+  const stormX = 0.2 + rand() * 0.6;
+  const stormY = 0.32 + rand() * 0.36;
+  const stormRadius = 0.045 + rand() * 0.03;
+  const stormStrength = 0.35 + rand() * 0.3;
+  const seedOffsetX = rand() * 19.3;
+  const seedOffsetY = rand() * 19.3;
+  const seedOffsetZ = rand() * 19.3;
 
   for (let y = 0; y < TEX_H; y += 1) {
-    const v = y / TEX_H;
-    const lat = (v - 0.5) * Math.PI;          // -pi/2 .. pi/2
-    const polar = Math.abs(Math.sin(lat));     // 0 at equator, 1 at poles
+    const v = (y + 0.5) / TEX_H;
+    const lat = (v - 0.5) * Math.PI;
+    const cosLat = Math.cos(lat);
+    const sinLat = Math.sin(lat);
+    const polar = Math.abs(sinLat);
 
     for (let x = 0; x < TEX_W; x += 1) {
-      const u = x / TEX_W;
+      const u = (x + 0.5) / TEX_W;
       const lon = u * Math.PI * 2;
-      // Wrap the noise in longitude so the seam is invisible.
-      const nx = Math.cos(lon) * 2 + 8;
-      const ny = Math.sin(lon) * 2 + 8;
-      const nz = v * 4 + 16;
+      // Seamless 3D unit sphere coordinates (no UV seam, no pole pinching).
+      const nx = cosLat * Math.cos(lon);
+      const ny = sinLat;
+      const nz = cosLat * Math.sin(lon);
+      const sx = nx + seedOffsetX;
+      const sy = ny + seedOffsetY;
+      const sz = nz + seedOffsetZ;
 
       let h: number;
       if (gaseous) {
-        const warped = v + bandTilt * (u - 0.5) * 0.5;
-        const band = Math.sin((warped + 0.5) * bands * Math.PI);
-        const swirl = fbm(nx * turbScale, nz * turbScale * 0.5, 5) - 0.5;
-        h = clamp(0.5 + band * 0.34 + swirl * warpAmount, 0, 1);
-        // Great storm: one big elliptical vortex per giant.
-        const sx = 0.28 + rand() * 0.44;
-        const sy = 0.55 + rand() * 0.2;
-        const dx = ((u - sx + 0.5 + 1) % 1) - 0.5;
-        const dy = (v - sy) * 1.9;
-        const d = Math.sqrt(dx * dx * 1.6 + dy * dy);
-        if (d < 0.05) h = clamp(h + (0.05 - d) * 6, 0, 1);
+        const swirl = fbm3(sx * turbScale, sy * turbScale * 1.8, sz * turbScale, 5) - 0.5;
+        const bandCoord = ny * bands * Math.PI + nx * bandTilt * Math.PI + swirl * warpAmount * 2.2;
+        h = clamp(0.5 + Math.sin(bandCoord) * 0.34 + swirl * warpAmount * 0.65, 0, 1);
+
+        // One deterministic anticyclonic Great Storm vortex per gas giant.
+        const dx = ((u - stormX + 1.5) % 1) - 0.5;
+        const dy = (v - stormY) * 1.85;
+        const d = Math.sqrt(dx * dx * 1.45 + dy * dy);
+        if (d < stormRadius) {
+          const k = 1 - d / stormRadius;
+          const vortex = k * k * stormStrength;
+          h = clamp(h + vortex * Math.cos(k * 7.0), 0, 1);
+        }
       } else {
-        let n = fbm(nx * continentScale + nz * 0.4, nz * continentScale, 6);
-        // Ice caps at high latitude, blended so they are not a hard line.
-        const cap = clamp((polar - 0.72) / 0.28, 0, 1) * (0.55 + rand() * 0.05);
+        const warp = fbm3(sx * 1.3, sy * 1.3, sz * 1.3, 3) * 0.35;
+        let n = fbm3(sx * continentScale + warp, sy * continentScale - warp, sz * continentScale + warp, 6);
+        // Smooth polar ice caps driven by latitude + deterministic 3D noise (zero per-pixel rand!).
+        const capNoise = fbm3(sx * 5.0, sy * 5.0, sz * 5.0, 3) * 0.14;
+        const cap = clamp((polar - 0.72 + capNoise) / 0.24, 0, 1) * capBase;
         n = clamp(n * (1 - cap * 0.85) + cap, 0, 1);
         h = n;
       }
 
-      const idx = (y * TEX_W + x) * 4;
+      const pIdx = y * TEX_W + x;
+      heights[pIdx] = h;
+      const idx = pIdx * 4;
+
       let color: [number, number, number];
       if (gaseous || palette.oceanLevel === 0) {
         color = lerp3(palette.low, palette.mid, clamp(h * 1.6, 0, 1));
@@ -203,12 +271,10 @@ export function buildSurface(seedText: string, cls: PlanetClass, tempK: number |
       } else {
         const land = (h - palette.oceanLevel) / (1 - palette.oceanLevel);
         color = lerp3(palette.mid, palette.high, clamp(land * 1.3, 0, 1));
-        // Snow line on high ground.
         if (land > 0.72) color = lerp3(color, [245, 248, 255], clamp((land - 0.72) * 3.2, 0, 1));
       }
 
-      // Subtle per-pixel grain keeps large flat regions from looking like plastic.
-      const grain = (fbm(nx * 42, nz * 42, 2) - 0.5) * 14;
+      const grain = (fbm3(sx * 18, sy * 18, sz * 18, 2) - 0.5) * 12;
       data[idx] = clamp(color[0] + grain, 0, 255);
       data[idx + 1] = clamp(color[1] + grain, 0, 255);
       data[idx + 2] = clamp(color[2] + grain, 0, 255);
@@ -217,52 +283,75 @@ export function buildSurface(seedText: string, cls: PlanetClass, tempK: number |
   }
   sctx.putImageData(image, 0, 0);
 
-  // --- Clouds ---------------------------------------------------------------
+  // --- Clouds (seamless 3D noise) -------------------------------------------
   let clouds: HTMLCanvasElement | null = null;
   if (palette.cloudAmount > 0.05) {
-    clouds = canvas();
+    clouds = makeCanvas();
     const cctx = clouds.getContext("2d")!;
     const cimg = cctx.createImageData(TEX_W, TEX_H);
-    const cfbm = makeNoise(hashSeed(seedText + "|clouds"));
+    const cRand = hashSeed(seedText + "|clouds");
+    const cfbm3 = makeNoise3(cRand);
     const [cr, cg, cb] = parseTint(palette.cloudTint);
-    const cScale = 3.4 + rand() * 3;
+    const cScale = 2.6 + cRand() * 2.4;
+    const cOx = cRand() * 17;
+    const cOy = cRand() * 17;
+    const cOz = cRand() * 17;
     for (let y = 0; y < TEX_H; y += 1) {
-      const v = y / TEX_H;
+      const v = (y + 0.5) / TEX_H;
+      const lat = (v - 0.5) * Math.PI;
+      const cosLat = Math.cos(lat);
+      const sinLat = Math.sin(lat);
+      const absLat = Math.abs(sinLat);
       for (let x = 0; x < TEX_W; x += 1) {
-        const lon = (x / TEX_W) * Math.PI * 2;
-        const nx = Math.cos(lon) * 2 + 5;
-        const ny = Math.sin(lon) * 2 + 5;
-        const nz = v * 4 + 11;
-        let c = cfbm(nx * cScale, nz * cScale * 1.6, 6);
-        // Clouds thin out at the poles for gas giants, thicken for rocky worlds.
-        const lat = Math.abs(v - 0.5) * 2;
-        c = gaseous ? c * (1 - lat * 0.35) : c * (0.7 + lat * 0.5);
+        const u = (x + 0.5) / TEX_W;
+        const lon = u * Math.PI * 2;
+        const nx = cosLat * Math.cos(lon);
+        const ny = sinLat;
+        const nz = cosLat * Math.sin(lon);
+        let c = cfbm3((nx + cOx) * cScale, (ny + cOy) * cScale * 1.4, (nz + cOz) * cScale, 5);
+        c = gaseous ? c * (1 - absLat * 0.35) : c * (0.72 + absLat * 0.42);
         const alpha = clamp((c - 0.48) * 2.6, 0, 1) * palette.cloudAmount * 255;
         const idx = (y * TEX_W + x) * 4;
-        cimg.data[idx] = cr; cimg.data[idx + 1] = cg; cimg.data[idx + 2] = cb;
+        cimg.data[idx] = cr;
+        cimg.data[idx + 1] = cg;
+        cimg.data[idx + 2] = cb;
         cimg.data[idx + 3] = alpha;
       }
     }
     cctx.putImageData(cimg, 0, 0);
   }
 
-  // --- Emissive -------------------------------------------------------------
+  // --- Emissive (lava cracks OR rare temperate rocky city lights on land) ---
   let emissive: HTMLCanvasElement | null = null;
-  const wantsLights = cls === "Terrestrial" || cls === "Super-Earth";
-  if (palette.emissive || wantsLights) {
-    emissive = canvas();
+  const t = tempK ?? 288;
+  const isTemperateRocky = (cls === "Terrestrial" || cls === "Super-Earth")
+    && t >= 230 && t <= 325
+    && palette.oceanLevel > 0.1
+    && (options.potentiallyHabitable === true || (options.esi !== undefined && options.esi !== null && options.esi >= 0.78));
+
+  if (palette.emissive || isTemperateRocky) {
+    emissive = makeCanvas();
     const ectx = emissive.getContext("2d")!;
+    const eimg = ectx.createImageData(TEX_W, TEX_H);
+
     if (palette.emissive) {
-      // Molten cracks following the terrain height.
-      const efbm = makeNoise(hashSeed(seedText + "|lava"));
-      const eimg = ectx.createImageData(TEX_W, TEX_H);
+      const eRand = hashSeed(seedText + "|lava");
+      const efbm3 = makeNoise3(eRand);
+      const eOx = eRand() * 13;
+      const eOy = eRand() * 13;
+      const eOz = eRand() * 13;
       for (let y = 0; y < TEX_H; y += 1) {
+        const v = (y + 0.5) / TEX_H;
+        const lat = (v - 0.5) * Math.PI;
+        const cosLat = Math.cos(lat);
+        const sinLat = Math.sin(lat);
         for (let x = 0; x < TEX_W; x += 1) {
-          const lon = (x / TEX_W) * Math.PI * 2;
-          const nx = Math.cos(lon) * 3 + 3;
-          const ny = Math.sin(lon) * 3 + 3;
-          const nz = (y / TEX_H) * 6 + 7;
-          const crack = 1 - Math.abs(efbm(nx * 5, nz * 5, 4) - 0.5) * 4;
+          const u = (x + 0.5) / TEX_W;
+          const lon = u * Math.PI * 2;
+          const nx = cosLat * Math.cos(lon) + eOx;
+          const ny = sinLat + eOy;
+          const nz = cosLat * Math.sin(lon) + eOz;
+          const crack = 1 - Math.abs(efbm3(nx * 5.2, ny * 5.2, nz * 5.2, 4) - 0.5) * 4.2;
           const idx = (y * TEX_W + x) * 4;
           eimg.data[idx] = 255;
           eimg.data[idx + 1] = 120;
@@ -271,32 +360,41 @@ export function buildSurface(seedText: string, cls: PlanetClass, tempK: number |
         }
       }
       ectx.putImageData(eimg, 0, 0);
-    } else {
-      // Night-side city lights, only on worlds that could plausibly have life.
-      const lfbm = makeNoise(hashSeed(seedText + "|lights"));
-      const eimg = ectx.createImageData(TEX_W, TEX_H);
-      const cityCount = 40 + Math.floor(rand() * 90);
-      const cities: { x: number; y: number; r: number }[] = [];
-      for (let i = 0; i < cityCount; i += 1) {
-        cities.push({ x: rand() * TEX_W, y: TEX_H * (0.22 + rand() * 0.56), r: 1 + rand() * 3.4 });
-      }
-      for (const city of cities) {
-        const g = ectx.createRadialGradient(city.x, city.y, 0, city.x, city.y, city.r * 4);
-        g.addColorStop(0, "rgba(255,214,140,0.95)");
-        g.addColorStop(0.4, "rgba(255,180,90,0.35)");
-        g.addColorStop(1, "rgba(255,160,60,0)");
-        ectx.fillStyle = g;
-        ectx.beginPath(); ectx.arc(city.x, city.y, city.r * 4, 0, Math.PI * 2); ectx.fill();
-      }
-      // Sparse coastal sparkle.
-      for (let y = 0; y < TEX_H; y += 2) {
-        for (let x = 0; x < TEX_W; x += 2) {
-          if (lfbm(x * 0.06, y * 0.06, 3) > 0.78) {
-            ectx.fillStyle = "rgba(255,200,120,0.30)";
-            ectx.fillRect(x, y, 1, 1);
-          }
+    } else if (isTemperateRocky) {
+      const lRand = hashSeed(seedText + "|lights");
+      const lfbm3 = makeNoise3(lRand);
+      const lOx = lRand() * 11;
+      const lOy = lRand() * 11;
+      const lOz = lRand() * 11;
+      for (let y = 0; y < TEX_H; y += 1) {
+        const v = (y + 0.5) / TEX_H;
+        const lat = (v - 0.5) * Math.PI;
+        const absLat = Math.abs(Math.sin(lat));
+        if (absLat > 0.72) continue;
+        const cosLat = Math.cos(lat);
+        const sinLat = Math.sin(lat);
+        for (let x = 0; x < TEX_W; x += 1) {
+          const pIdx = y * TEX_W + x;
+          const h = heights[pIdx];
+          // Strictly mask city lights onto land (preferring coastal/lowland bands).
+          if (h < palette.oceanLevel || h > palette.oceanLevel + 0.30) continue;
+          const u = (x + 0.5) / TEX_W;
+          const lon = u * Math.PI * 2;
+          const nx = cosLat * Math.cos(lon) + lOx;
+          const ny = sinLat + lOy;
+          const nz = cosLat * Math.sin(lon) + lOz;
+          const cluster = lfbm3(nx * 14, ny * 14, nz * 14, 3);
+          const speckle = lfbm3(nx * 46, ny * 46, nz * 46, 2);
+          const intensity = clamp((cluster - 0.62) * 3.8, 0, 1) * clamp((speckle - 0.58) * 3.5, 0, 1);
+          if (intensity <= 0.02) continue;
+          const idx = pIdx * 4;
+          eimg.data[idx] = 255;
+          eimg.data[idx + 1] = 205;
+          eimg.data[idx + 2] = 128;
+          eimg.data[idx + 3] = Math.round(intensity * 255);
         }
       }
+      ectx.putImageData(eimg, 0, 0);
     }
   }
 

@@ -46,6 +46,11 @@ export interface Planet {
   pl_controv_flag?: number;
   tran_flag?: number;
   rv_flag?: number;
+  /** Number of transmission / emission spectroscopy observations (e.g. JWST). */
+  pl_ntranspec?: number;
+  pl_nespec?: number;
+  /** Mean surface temperature, K (populated for Solar System bodies when known). */
+  surfacetemp?: number;
 }
 
 export type PlanetClass =
