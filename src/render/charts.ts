@@ -110,7 +110,7 @@ function drawCanvasPill(
   y: number,
   color: string,
   align: CanvasTextAlign = "left",
-  fontSize = 19,
+  fontSize = 13.5,
   bg = "rgba(4, 6, 15, 0.84)",
 ): void {
   g.save();
@@ -118,8 +118,8 @@ function drawCanvasPill(
   g.textBaseline = "middle";
   g.textAlign = "left";
   const metrics = g.measureText(label);
-  const padX = 8;
-  const h = fontSize + 8;
+  const padX = 6;
+  const h = fontSize + 6;
   const w = metrics.width + padX * 2;
   const left = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
   const top = y - h / 2;
@@ -200,7 +200,7 @@ export interface ChartOptions extends AxisSpec {
   onBrushChange?: (ids: Set<string> | null) => void;
 }
 
-const MARGIN = { top: 30, right: 34, bottom: 68, left: 108 };
+const MARGIN = { top: 24, right: 28, bottom: 54, left: 82 };
 
 interface HoverDetail { id: string; title: string; x: number; y: number; isSolar: boolean }
 
@@ -381,15 +381,15 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
     };
 
     for (const t of ticksFor(xSpec, 6)) {
-      text(sx(t), area.y1 + 26, fmt(t, xAxis.format ?? "num"), "middle", "chart-tick chart-tick-x");
+      text(sx(t), area.y1 + 22, fmt(t, xAxis.format ?? "num"), "middle", "chart-tick chart-tick-x");
     }
     for (const t of ticksFor(ySpec, 5)) {
       text(area.x0 - 12, sy(t) + 6, fmt(t, yAxis.format ?? "num"), "end", "chart-tick chart-tick-y");
     }
-    text(area.x0 + area.w / 2, height - 10, xAxis.label, "middle", "chart-axis-label");
+    text(area.x0 + area.w / 2, height - 7, xAxis.label, "middle", "chart-axis-label");
     const yLabel = document.createElementNS(SVG_NS, "text");
     yLabel.setAttribute("x", String(-(area.y0 + area.h / 2)));
-    yLabel.setAttribute("y", "22");
+    yLabel.setAttribute("y", "16");
     yLabel.setAttribute("text-anchor", "middle");
     yLabel.setAttribute("transform", "rotate(-90)");
     yLabel.setAttribute("class", "chart-axis-label");
@@ -399,7 +399,7 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
     if (brush) {
       const reset = document.createElementNS(SVG_NS, "text");
       reset.setAttribute("x", String(area.x1 - 6));
-      reset.setAttribute("y", String(area.y0 + 22));
+      reset.setAttribute("y", String(area.y0 + 16));
       reset.setAttribute("text-anchor", "end");
       reset.setAttribute("class", "chart-reset");
       reset.textContent = "⤢ double-click to reset zoom";
@@ -510,8 +510,8 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
           if (py >= area.y0 && py <= area.y0 + 30) topCount += 1;
           if (py >= area.y1 - 30 && py <= area.y1) botCount += 1;
         }
-        const ly = botCount <= topCount ? area.y1 - 20 : area.y0 + 20;
-        drawCanvasPill(g, label, lx, ly, "rgba(103, 232, 249, 0.94)", "center", 17, "rgba(4, 6, 15, 0.88)");
+        const ly = botCount <= topCount ? area.y1 - 16 : area.y0 + 16;
+        drawCanvasPill(g, label, lx, ly, "rgba(103, 232, 249, 0.94)", "center", 12, "rgba(4, 6, 15, 0.88)");
       }
     } else if (yKey === "radius") {
       const ry0 = Math.min(sy(2.0), sy(1.5));
@@ -524,7 +524,7 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
           clamp((ry0 + ry1) / 2, area.y0 + 10, area.y1 - 10),
           "rgba(103, 232, 249, 0.94)",
           "right",
-          17,
+          12,
           "rgba(4, 6, 15, 0.86)",
         );
       }
@@ -553,7 +553,7 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
             clamp((visMinY + visMaxY) / 2, area.y0 + 12, area.y1 - 12),
             "rgba(253, 164, 175, 0.96)",
             "center",
-            17,
+            12,
             "rgba(4, 6, 15, 0.86)",
           );
         } else {
@@ -575,7 +575,7 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
           g.stroke();
           g.restore();
 
-          drawCanvasPill(g, label, pillX, pillY, "rgba(253, 164, 175, 0.96)", align, 16.6, "rgba(4, 6, 15, 0.88)");
+          drawCanvasPill(g, label, pillX, pillY, "rgba(253, 164, 175, 0.96)", align, 11.5, "rgba(4, 6, 15, 0.88)");
         }
       }
     }
@@ -615,14 +615,14 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
         const py = xKey === "radius" ? sy(m) : sy(r);
         if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
         if (!started) { g.moveTo(px, py); started = true; } else g.lineTo(px, py);
-        if (!labelPt && px > area.x0 + 28 && px < area.x1 - 120 && py > area.y0 + 18 && py < area.y1 - 24 && r >= 4.5) {
+        if (!labelPt && px > area.x0 + 28 && px < area.x1 - 120 && py > area.y0 + 14 && py < area.y1 - 24 && r >= 4.5) {
           labelPt = { x: px, y: py };
         }
       }
       g.stroke();
       g.restore();
       if (labelPt) {
-        drawCanvasPill(g, "Chen & Kipping (2017)", labelPt.x + 6, labelPt.y - 16, "#f9a8d4", "left", 17, "rgba(4,6,15,0.78)");
+        drawCanvasPill(g, "Chen & Kipping (2017)", labelPt.x + 6, labelPt.y - 16, "#f9a8d4", "left", 12, "rgba(4,6,15,0.78)");
       }
     }
 
@@ -662,16 +662,16 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
         g.beginPath(); g.arc(ex, ey, 2.2, 0, Math.PI * 2); g.fill();
         g.restore();
         const alignRight = ex > area.x1 - 56;
-        drawCanvasPill(g, "Earth", alignRight ? ex - 9 : ex + 9, ey - 16, "#93c5fd", alignRight ? "right" : "left", 18.4);
+        drawCanvasPill(g, "Earth", alignRight ? ex - 9 : ex + 9, ey - 16, "#93c5fd", alignRight ? "right" : "left", 13);
       }
     } else if (exIn && ex !== null) {
       if (!earthOverlayPresent) {
         const alignRight = ex > area.x1 - 52;
-        drawCanvasPill(g, "Earth", alignRight ? ex - 5 : ex + 5, area.y0 + 18, "#93c5fd", alignRight ? "right" : "left", 18.4);
+        drawCanvasPill(g, "Earth", alignRight ? ex - 5 : ex + 5, area.y0 + 14, "#93c5fd", alignRight ? "right" : "left", 13);
       }
     } else if (eyIn && ey !== null) {
       if (!earthOverlayPresent) {
-        drawCanvasPill(g, "Earth", area.x0 + 6, clamp(ey - 16, area.y0 + 18, area.y1 - 18), "#93c5fd", "left", 18.4);
+        drawCanvasPill(g, "Earth", area.x0 + 6, clamp(ey - 16, area.y0 + 14, area.y1 - 14), "#93c5fd", "left", 13);
       }
     }
 
@@ -681,7 +681,7 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
       const sorted = [...solarOverlay].sort(
         (a, b) => (SOLAR_LABEL_PRIORITY[a.planet.pl_name] ?? 99) - (SOLAR_LABEL_PRIORITY[b.planet.pl_name] ?? 99),
       );
-      g.font = `600 18px ${MONO_FONT}`;
+      g.font = `600 12.5px ${MONO_FONT}`;
       for (const sp of sorted) {
         const vx = xAxis.get(sp);
         const vy = yAxis.get(sp);
@@ -734,7 +734,7 @@ export function createScatterChart(host: HTMLElement, options: ChartOptions, too
           const collides = placedBoxes.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1));
           if (!collides) {
             placedBoxes.push(box);
-            drawCanvasPill(g, name, cand.x, cand.y, isEarth ? "#bfdbfe" : "#fde68a", cand.align, 17.6, "rgba(4,6,15,0.86)");
+            drawCanvasPill(g, name, cand.x, cand.y, isEarth ? "#bfdbfe" : "#fde68a", cand.align, 12.5, "rgba(4,6,15,0.86)");
             break;
           }
         }
@@ -1002,7 +1002,7 @@ export function createTimeline(host: HTMLElement, tooltip: HTMLElement): Timelin
   }
 
   function draw(): void {
-    const area = { x0: 78, y0: 18, x1: width - 20, y1: height - 40 };
+    const area = { x0: 62, y0: 16, x1: width - 16, y1: height - 32 };
     const w = area.x1 - area.x0;
     const h = area.y1 - area.y0;
     ctx.clearRect(0, 0, width, height);
@@ -1035,7 +1035,7 @@ export function createTimeline(host: HTMLElement, tooltip: HTMLElement): Timelin
 
     // Axis labels
     ctx.fillStyle = "rgba(148,163,184,0.85)";
-    ctx.font = `500 20px ${MONO_FONT}`;
+    ctx.font = `500 14px ${MONO_FONT}`;
     ctx.textAlign = "right";
     for (let i = 0; i <= 4; i += 1) {
       const value = Math.round((maxTotal / 4) * (4 - i));
@@ -1047,7 +1047,7 @@ export function createTimeline(host: HTMLElement, tooltip: HTMLElement): Timelin
     for (let year = Math.ceil(first / 5) * 5; year <= last; year += 5) {
       const index = stacks.findIndex((s) => s.year === year);
       if (index < 0) continue;
-      ctx.fillText(String(year), area.x0 + (index + 0.5) * (w / stacks.length), area.y1 + 26);
+      ctx.fillText(String(year), area.x0 + (index + 0.5) * (w / stacks.length), area.y1 + 22);
     }
 
     if (hoverYear !== null) {
@@ -1063,7 +1063,7 @@ export function createTimeline(host: HTMLElement, tooltip: HTMLElement): Timelin
   const onMove = (event: PointerEvent): void => {
     const rect = canvas.getBoundingClientRect();
     const mx = event.clientX - rect.left;
-    const area = { x0: 78, x1: width - 20 };
+    const area = { x0: 62, x1: width - 16 };
     const w = area.x1 - area.x0;
     if (!stacks.length || mx < area.x0 || mx > area.x1) {
       if (hoverYear !== null) { hoverYear = null; draw(); }
@@ -1094,7 +1094,7 @@ export function createTimeline(host: HTMLElement, tooltip: HTMLElement): Timelin
   const onClick = (event: MouseEvent): void => {
     const rect = canvas.getBoundingClientRect();
     const mx = event.clientX - rect.left;
-    const area = { x0: 78, x1: width - 20 };
+    const area = { x0: 62, x1: width - 16 };
     const w = area.x1 - area.x0;
     if (!stacks.length || mx < area.x0 || mx > area.x1) return;
     const index = clamp(Math.floor(((mx - area.x0) / w) * stacks.length), 0, stacks.length - 1);
@@ -1139,7 +1139,7 @@ export function createMethodDonut(host: HTMLElement, legend: HTMLElement, toolti
 
   function resize(): void {
     const rect = host.getBoundingClientRect();
-    const nextSize = Math.max(260, Math.min(rect.width, rect.height || 280));
+    const nextSize = Math.max(200, Math.min(rect.width, rect.height || 210));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (nextSize === lastSize && dpr === lastDpr) return;
     size = nextSize; lastSize = nextSize; lastDpr = dpr;
@@ -1153,8 +1153,8 @@ export function createMethodDonut(host: HTMLElement, legend: HTMLElement, toolti
   function draw(): void {
     ctx.clearRect(0, 0, size, size);
     const cx = size / 2; const cy = size / 2;
-    const outer = size * 0.48;
-    const inner = size * 0.36;
+    const outer = size * 0.47;
+    const inner = size * 0.33;
     slices.forEach((slice, index) => {
       ctx.beginPath();
       ctx.arc(cx, cy, outer, slice.start, slice.end);
@@ -1175,11 +1175,11 @@ export function createMethodDonut(host: HTMLElement, legend: HTMLElement, toolti
     const total = slices.reduce((a, s) => a + s.count, 0);
     ctx.fillStyle = "#e8eefc";
     ctx.textAlign = "center";
-    ctx.font = `700 40px ${MONO_FONT}`;
+    ctx.font = `700 28px ${MONO_FONT}`;
     ctx.fillText(total.toLocaleString("en-US"), cx, cy - 2);
-    ctx.font = `500 18px ${MONO_FONT}`;
+    ctx.font = `500 12.5px ${MONO_FONT}`;
     ctx.fillStyle = "rgba(147,164,196,0.9)";
-    ctx.fillText("CONFIRMED", cx, cy + 24);
+    ctx.fillText("CONFIRMED", cx, cy + 19);
   }
 
   function compute(): void {
@@ -1360,7 +1360,7 @@ export function renderTransitCurve(container: HTMLElement, derived: DerivedPlane
 
   if (rEarth === null || !Number.isFinite(rEarth) || rEarth <= 0 || !starRadEst) {
     g.fillStyle = "rgba(147, 164, 196, 0.85)";
-    g.font = `500 21px ${MONO_FONT}`;
+    g.font = `500 14.5px ${MONO_FONT}`;
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText("Insufficient planet or stellar radius for transit curve", width / 2, height / 2);
@@ -1411,7 +1411,7 @@ export function renderTransitCurve(container: HTMLElement, derived: DerivedPlane
   const yTop = 1 + actualDip * 0.18;
   const yBot = 1 - actualDip * 1.24;
 
-  const pad = { top: 40, right: 20, bottom: 44, left: 90 };
+  const pad = { top: 32, right: 16, bottom: 34, left: 68 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
   const xOf = (phi: number) => pad.left + ((phi + halfWin) / (2 * halfWin)) * pw;
@@ -1482,7 +1482,7 @@ export function renderTransitCurve(container: HTMLElement, derived: DerivedPlane
 
   // Axis ticks & labels
   g.save();
-  g.font = `500 17.6px ${MONO_FONT}`;
+  g.font = `500 12.5px ${MONO_FONT}`;
   g.fillStyle = "rgba(168, 85, 247, 0.9)";
   g.textAlign = "right";
   g.textBaseline = "middle";
@@ -1541,9 +1541,9 @@ export function renderTransitCurve(container: HTMLElement, derived: DerivedPlane
 
   // Top telemetry strip (drawn on canvas: zero DOM churn at 60 fps)
   g.save();
-  g.font = `600 18px ${MONO_FONT}`;
+  g.font = `600 12.5px ${MONO_FONT}`;
   g.textBaseline = "middle";
-  const topY = 18;
+  const topY = 14;
   g.textAlign = "left";
   g.fillStyle = "#e8eefc";
   const depthText = `DEPTH ${fmtTransitDepth(depthPpm)}${starRadEst.estimated ? "~" : ""}`;
@@ -1551,9 +1551,9 @@ export function renderTransitCurve(container: HTMLElement, derived: DerivedPlane
 
   g.textAlign = "right";
   if (inTransit) {
-    drawCanvasPill(g, "IN TRANSIT", pad.left + pw, topY, "#34d399", "right", 16.4, "rgba(6, 78, 59, 0.65)");
+    drawCanvasPill(g, "IN TRANSIT", pad.left + pw, topY, "#34d399", "right", 11.5, "rgba(6, 78, 59, 0.65)");
   } else if (nonTransiting) {
-    drawCanvasPill(g, "EDGE-ON REF", pad.left + pw, topY, "#fbbf24", "right", 16, "rgba(120, 53, 15, 0.45)");
+    drawCanvasPill(g, "EDGE-ON REF", pad.left + pw, topY, "#fbbf24", "right", 11, "rgba(120, 53, 15, 0.45)");
   } else {
     g.fillStyle = "rgba(147, 164, 196, 0.9)";
     const norm01 = ((phase01 % 1) + 1) % 1;
@@ -1581,12 +1581,12 @@ function hexShade(hex: string, factor: number): string {
 export function renderCompareVisual(container: HTMLElement, worlds: DerivedPlanet[]): void {
   const list = worlds.slice(0, 4);
   if (!list.length) {
-    container.innerHTML = `<div class="empty-state" style="padding:20px 12px;text-align:center;color:var(--text-dim);font-size:24px;">Add up to 4 worlds to compare sizes and habitable-zone placement against Earth.</div>`;
+    container.innerHTML = `<div class="empty-state" style="padding:20px 12px;text-align:center;color:var(--text-dim);font-size:17px;">Add up to 4 worlds to compare sizes and habitable-zone placement against Earth.</div>`;
     return;
   }
 
   const width = Math.max(360, Math.min(920, container.getBoundingClientRect().width || 640));
-  const discTop = 42;
+  const discTop = 34;
   const maxDiscR = 46;
   const minDiscR = 3.5;
   const maxEarthR = Math.max(1, ...list.map((w) => (w.radiusEarth !== null && Number.isFinite(w.radiusEarth) ? w.radiusEarth : 1)));
@@ -1595,9 +1595,9 @@ export function renderCompareVisual(container: HTMLElement, worlds: DerivedPlane
   const discCenterY = discTop + maxDiscR + 6;
   const colW = width / list.length;
 
-  const hzHeaderY = discCenterY + maxDiscR + 82;
-  const hzRowH = 42;
-  const hzStartY = hzHeaderY + 26;
+  const hzHeaderY = discCenterY + maxDiscR + 68;
+  const hzRowH = 36;
+  const hzStartY = hzHeaderY + 22;
   const height = hzStartY + list.length * hzRowH + 14;
 
   const defs: string[] = [];
@@ -1632,15 +1632,15 @@ export function renderCompareVisual(container: HTMLElement, worlds: DerivedPlane
           : `<circle cx="${cx.toFixed(1)}" cy="${discCenterY.toFixed(1)}" r="10" fill="none" stroke="rgba(148,163,184,0.45)" stroke-dasharray="2 2" />`
         }
         <circle cx="${cx.toFixed(1)}" cy="${discCenterY.toFixed(1)}" r="${earthPx.toFixed(1)}" fill="none" stroke="#60a5fa" stroke-width="1.25" stroke-dasharray="3 2.5" opacity="0.92" />
-        <text x="${cx.toFixed(1)}" y="${(discCenterY + maxDiscR + 30).toFixed(1)}" text-anchor="middle" fill="#e8eefc" font-family="var(--font-sans, sans-serif)" font-size="23" font-weight="600">${escapeText(name)}</text>
-        <text x="${cx.toFixed(1)}" y="${(discCenterY + maxDiscR + 56).toFixed(1)}" text-anchor="middle" fill="${color}" font-family="var(--font-mono, monospace)" font-size="19" font-weight="600">${escapeText(rLabel)} · ${escapeText(mLabel)}</text>
+        <text x="${cx.toFixed(1)}" y="${(discCenterY + maxDiscR + 24).toFixed(1)}" text-anchor="middle" fill="#e8eefc" font-family="var(--font-sans, sans-serif)" font-size="16" font-weight="600">${escapeText(name)}</text>
+        <text x="${cx.toFixed(1)}" y="${(discCenterY + maxDiscR + 44).toFixed(1)}" text-anchor="middle" fill="${color}" font-family="var(--font-mono, monospace)" font-size="13.5" font-weight="600">${escapeText(rLabel)} · ${escapeText(mLabel)}</text>
       </g>
     `);
   });
 
   // Mini habitable-zone strip: normalized per star so M-dwarf & G-dwarf worlds align!
-  const labelW = Math.min(220, width * 0.28);
-  const statusW = Math.min(200, width * 0.26);
+  const labelW = Math.min(176, width * 0.26);
+  const statusW = Math.min(156, width * 0.24);
   const barX0 = labelW + 8;
   const barX1 = width - statusW - 8;
   const barW = Math.max(120, barX1 - barX0);
@@ -1710,12 +1710,12 @@ export function renderCompareVisual(container: HTMLElement, worlds: DerivedPlane
 
     hzRows.push(`
       <g>
-        <text x="${(barX0 - 10).toFixed(1)}" y="${(ry + 6.5).toFixed(1)}" text-anchor="end" fill="#e8eefc" font-family="var(--font-sans, sans-serif)" font-size="21" font-weight="500">${escapeText(name)}</text>
+        <text x="${(barX0 - 10).toFixed(1)}" y="${(ry + 5).toFixed(1)}" text-anchor="end" fill="#e8eefc" font-family="var(--font-sans, sans-serif)" font-size="14.5" font-weight="500">${escapeText(name)}</text>
         <rect x="${barX0.toFixed(1)}" y="${(ry - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="4" fill="rgba(148,163,184,0.09)" stroke="rgba(148,163,184,0.16)" stroke-width="0.8" />
         <rect x="${optX0.toFixed(1)}" y="${(ry - barH / 2).toFixed(1)}" width="${optW.toFixed(1)}" height="${barH}" fill="rgba(251,191,36,0.17)" />
         <rect x="${conX0.toFixed(1)}" y="${(ry - barH / 2).toFixed(1)}" width="${Math.max(2, conX1 - conX0).toFixed(1)}" height="${barH}" fill="rgba(52,211,153,0.32)" stroke="rgba(52,211,153,0.68)" stroke-width="0.8" />
         ${markerSvg}
-        <text x="${(barX1 + 10).toFixed(1)}" y="${(ry + 6.5).toFixed(1)}" text-anchor="start" fill="${statusColor}" font-family="var(--font-mono, monospace)" font-size="18.4" font-weight="600">${escapeText(statusText)}</text>
+        <text x="${(barX1 + 10).toFixed(1)}" y="${(ry + 5).toFixed(1)}" text-anchor="start" fill="${statusColor}" font-family="var(--font-mono, monospace)" font-size="13" font-weight="600">${escapeText(statusText)}</text>
       </g>
     `);
   });
@@ -1724,12 +1724,12 @@ export function renderCompareVisual(container: HTMLElement, worlds: DerivedPlane
   container.innerHTML = `
     <svg class="compare-visual-svg" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" width="100%" role="img" aria-label="${escapeText(summary)}">
       <defs>${defs.join("")}</defs>
-      <text x="4" y="22" fill="#93a4c4" font-family="var(--font-mono, monospace)" font-size="18" letter-spacing="0.04em">RELATIVE SIZE (LINEAR RADIUS)</text>
-      <text x="${(width - 4).toFixed(0)}" y="22" text-anchor="end" fill="#60a5fa" font-family="var(--font-mono, monospace)" font-size="17.6">--- Earth (1.0 R⊕)</text>
+      <text x="4" y="16" fill="#93a4c4" font-family="var(--font-mono, monospace)" font-size="12.5" letter-spacing="0.04em">RELATIVE SIZE (LINEAR RADIUS)</text>
+      <text x="${(width - 4).toFixed(0)}" y="16" text-anchor="end" fill="#60a5fa" font-family="var(--font-mono, monospace)" font-size="12.5">--- Earth (1.0 R⊕)</text>
       ${discEls.join("")}
-      <line x1="0" y1="${(hzHeaderY - 24).toFixed(1)}" x2="${width.toFixed(0)}" y2="${(hzHeaderY - 24).toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-width="1" />
-      <text x="4" y="${hzHeaderY.toFixed(1)}" fill="#93a4c4" font-family="var(--font-mono, monospace)" font-size="18" letter-spacing="0.04em">HABITABLE ZONE (PER STAR)</text>
-      <text x="${(width - 4).toFixed(0)}" y="${hzHeaderY.toFixed(1)}" text-anchor="end" font-family="var(--font-mono, monospace)" font-size="17">
+      <line x1="0" y1="${(hzHeaderY - 18).toFixed(1)}" x2="${width.toFixed(0)}" y2="${(hzHeaderY - 18).toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-width="1" />
+      <text x="4" y="${hzHeaderY.toFixed(1)}" fill="#93a4c4" font-family="var(--font-mono, monospace)" font-size="12.5" letter-spacing="0.04em">HABITABLE ZONE (PER STAR)</text>
+      <text x="${(width - 4).toFixed(0)}" y="${hzHeaderY.toFixed(1)}" text-anchor="end" font-family="var(--font-mono, monospace)" font-size="12">
         <tspan fill="#fbbf24">■ Optimistic</tspan>
         <tspan fill="#64748b"> · </tspan>
         <tspan fill="#34d399">■ Conservative</tspan>

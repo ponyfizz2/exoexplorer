@@ -124,13 +124,13 @@ export function radialTexture(inner: string): THREE.Texture {
  * "Sol" marker and the distance-ring ticks.
  */
 export function makeLabel(text: string, colour = "rgba(226,232,240,0.92)", scale = 1): THREE.Sprite {
-  const font = "600 56px ui-monospace, Menlo, monospace";
+  const font = "600 40px ui-monospace, Menlo, monospace";
   const measureCanvas = document.createElement("canvas");
   const mctx = measureCanvas.getContext("2d")!;
   mctx.font = font;
   const textWidth = Math.ceil(mctx.measureText(text).width);
-  const width = Math.max(512, Math.ceil((textWidth + 112) / 16) * 16);
-  const height = 128;
+  const width = Math.max(368, Math.ceil((textWidth + 80) / 16) * 16);
+  const height = 92;
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -150,6 +150,6 @@ export function makeLabel(text: string, colour = "rgba(226,232,240,0.92)", scale
     map: texture, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false,
   }));
   const aspect = width / height;
-  sprite.scale.set(3.6 * aspect * scale, 3.6 * scale, 1);
+  sprite.scale.set(2.52 * aspect * scale, 2.52 * scale, 1);
   return sprite;
 }

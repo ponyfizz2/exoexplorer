@@ -695,7 +695,7 @@ async function initGalaxy(urlSnap: ReturnType<typeof parseUrlState>): Promise<vo
       <div class="tooltip-row"><span>Eq. temp</span><b>${temp.value} ${temp.unit}</b></div>
       <div class="tooltip-row"><span>Habitability</span><b>${d.habitability.toFixed(1)}</b></div>
       <div class="tooltip-row"><span>Discovered</span><b>${d.planet.disc_year}</b></div>
-      <div style="font-family:var(--font-mono);font-size:18px;color:var(--text-faint);margin-top:5px">click to open dossier</div>`;
+      <div style="font-family:var(--font-mono);font-size:12.5px;color:var(--text-faint);margin-top:5px">click to open dossier</div>`;
     tooltip.classList.add("visible");
     const rect = stage.getBoundingClientRect();
     const x = clamp(event.clientX - rect.left + 16, 8, rect.width - 240);
@@ -835,7 +835,7 @@ function renderGalaxySidebar(): void {
 
     <div class="side-section">
       <h3><i class="h3-mark"></i> Time machine</h3>
-      <div style="font-family:var(--font-mono);font-size:20px;color:var(--text-faint);line-height:1.6;margin-bottom:8px">
+      <div style="font-family:var(--font-mono);font-size:14px;color:var(--text-faint);line-height:1.6;margin-bottom:8px">
         Showing <b id="year-count-live" style="color:var(--cyan)">0</b> of <span id="year-total-live">${int(s.filtered.length)}</span> worlds<br />
         discovered by <b id="year-live" style="color:#fff">${s.galaxyYear}</b>
       </div>
@@ -1057,10 +1057,10 @@ function updateGalaxyTopList(): void {
     <button class="btn btn--ghost" type="button" data-focus="${escapeHtml(d.id)}" style="justify-content:space-between;text-align:left;width:100%;padding:7px 9px">
       <span style="display:flex;align-items:center;gap:8px;min-width:0">
         <span class="planet-swatch" style="width:18px;height:18px;${swatchStyle(d)}"></span>
-        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:23px">${escapeHtml(d.planet.pl_name)}</span>
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px">${escapeHtml(d.planet.pl_name)}</span>
       </span>
-      <b style="font-family:var(--font-mono);font-size:22px;color:${CLASS_COLORS[d.cls]}">${d.habitability.toFixed(0)}</b>
-    </button>`).join("") || `<p style="font-size:22px;color:var(--text-faint);margin:0">No worlds match the current filters.</p>`;
+      <b style="font-family:var(--font-mono);font-size:15.5px;color:${CLASS_COLORS[d.cls]}">${d.habitability.toFixed(0)}</b>
+    </button>`).join("") || `<p style="font-size:15.5px;color:var(--text-faint);margin:0">No worlds match the current filters.</p>`;
 
   host.querySelectorAll<HTMLButtonElement>("[data-focus]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -1113,12 +1113,12 @@ function renderGalaxyHud(): void {
   const brushCount = s.brushedIds?.size ?? 0;
   $("galaxy-hud").innerHTML = `
     <div class="hud-card">
-      <div style="font-family:var(--font-mono);font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint)">Worlds on screen</div>
-      <div style="font-family:var(--font-mono);font-size:44px;font-weight:700;color:#fff;line-height:1.2">${int(visible.length)}</div>
-      <div style="font-size:20px;color:var(--text-faint)">of ${int(s.derived.length)} confirmed · up to ${s.galaxyYear}</div>
+      <div style="font-family:var(--font-mono);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint)">Worlds on screen</div>
+      <div style="font-family:var(--font-mono);font-size:31px;font-weight:700;color:#fff;line-height:1.2">${int(visible.length)}</div>
+      <div style="font-size:14px;color:var(--text-faint)">of ${int(s.derived.length)} confirmed · up to ${s.galaxyYear}</div>
       <div class="brush-badge-host" data-brush-badge ${brushCount > 0 ? "" : "hidden"}></div>
     </div>
-    <div class="hud-card" style="font-family:var(--font-mono);font-size:19px;line-height:1.65">
+    <div class="hud-card" style="font-family:var(--font-mono);font-size:13.5px;line-height:1.65">
       <div style="color:var(--cyan)">DRAG orbit · SCROLL zoom</div>
       <div style="color:var(--text-faint)">HOVER probe · CLICK dossier</div>
       <div style="color:var(--text-faint);margin-top:4px">${{
@@ -1199,7 +1199,7 @@ function renderAtlas(): void {
         <label class="switch"><input type="checkbox" id="atlas-spectra" ${s.filters.spectraOnly ? "checked" : ""} /><span class="switch-track"></span><span>JWST / Spectra</span></label>
         <label class="switch"><input type="checkbox" id="atlas-solar" ${s.filters.includeSolar ? "checked" : ""} /><span class="switch-track"></span><span>Add Solar System</span></label>
         <button class="btn btn--sm" type="button" id="atlas-reset">${ICONS.reset} Reset</button>
-        <div id="atlas-count" style="margin-left:auto;font-family:var(--font-mono);font-size:22px;color:var(--text-dim)"></div>
+        <div id="atlas-count" style="margin-left:auto;font-family:var(--font-mono);font-size:15.5px;color:var(--text-dim)"></div>
       </div>
       <div id="atlas-solar-notice"></div>
       <div id="atlas-grid-wrap"></div>
@@ -1381,15 +1381,15 @@ function renderLab(): void {
             <span class="chip chip--info" id="timeline-total">—</span>
           </div>
           <div class="panel-body"><div class="chart-host" id="chart-timeline" style="height:210px"></div>
-            <p style="margin:10px 0 0;font-size:22px;color:var(--text-faint);line-height:1.5">Stacked by detection method. Click a bar to jump the galaxy map to that year.</p>
+            <p style="margin:10px 0 0;font-size:15.5px;color:var(--text-faint);line-height:1.5">Stacked by detection method. Click a bar to jump the galaxy map to that year.</p>
           </div>
         </div>
 
         <div class="panel">
           <div class="panel-head"><h2>Discovery methods</h2></div>
           <div class="panel-body" style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:center">
-            <div class="chart-host" id="chart-donut" style="width:260px;height:260px;flex:0 0 260px;position:relative"></div>
-            <ul class="method-legend" id="donut-legend" style="flex:1 1 320px;min-width:0"></ul>
+            <div class="chart-host" id="chart-donut" style="width:210px;height:210px;flex:0 0 210px;position:relative"></div>
+            <ul class="method-legend" id="donut-legend" style="flex:1 1 250px;min-width:0"></ul>
           </div>
         </div>
 
@@ -1400,7 +1400,7 @@ function renderLab(): void {
           </div>
           <div class="panel-body">
             <div class="chart-host chart-host--tall" id="chart-mr"></div>
-            <p style="margin:10px 0 0;font-size:22px;color:var(--text-faint);line-height:1.5">
+            <p style="margin:10px 0 0;font-size:15.5px;color:var(--text-faint);line-height:1.5">
               Dashed line: Chen &amp; Kipping (2017) forecaster relation. Faint points are inferred rather than measured.
               The gap near 1.5–2.0 R⊕ is the Fulton radius valley.
             </p>
@@ -1576,7 +1576,7 @@ function renderWorlds(): void {
     </div>
 
     <div class="kpi-grid">
-      <dl class="kpi" style="--kpi-accent:var(--emerald)"><dt>Top-ranked world</dt><dd style="font-size:38px">${best ? escapeHtml(best.planet.pl_name) : "—"}</dd><div class="kpi-note">${best ? `${best.habitability.toFixed(1)} / 100 · ${formatLightYears(best.planet.sy_dist)} away` : "No candidates yet"}</div></dl>
+      <dl class="kpi" style="--kpi-accent:var(--emerald)"><dt>Top-ranked world</dt><dd style="font-size:26.5px">${best ? escapeHtml(best.planet.pl_name) : "—"}</dd><div class="kpi-note">${best ? `${best.habitability.toFixed(1)} / 100 · ${formatLightYears(best.planet.sy_dist)} away` : "No candidates yet"}</div></dl>
       <dl class="kpi" style="--kpi-accent:var(--cyan)"><dt>Ranked candidates</dt><dd>${int(candidates.length)}</dd><div class="kpi-note">rocky (≤2.5 R⊕) with a computable ESI</div></dl>
       <dl class="kpi" style="--kpi-accent:var(--amber)"><dt>Inside the HZ</dt><dd>${int(inHz)}</dd><div class="kpi-note">of the top ${int(candidates.length)}</div></dl>
       <dl class="kpi" style="--kpi-accent:var(--violet)"><dt>Best ESI</dt><dd>${candidates.reduce((m, d) => Math.max(m, d.esi ?? 0), 0).toFixed(2)}</dd><div class="kpi-note">1.00 would be Earth</div></dl>

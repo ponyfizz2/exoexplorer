@@ -173,14 +173,14 @@ export function detailSidebarHtml(
         ${systemChainChip(totalSystem)}
         ${d.esi !== null ? `<span class="chip chip--violet">ESI ${d.esi.toFixed(3)}</span>` : ""}
       </div>
-      <p style="margin:0 0 12px;font-size:23px;line-height:1.55;color:var(--text-dim)">${escapeHtml(CLASS_BLURB[d.cls])}</p>
+      <p style="margin:0 0 12px;font-size:16px;line-height:1.55;color:var(--text-dim)">${escapeHtml(CLASS_BLURB[d.cls])}</p>
       ${breakdown.parts.map((part) => `
         <div class="score-row">
           <span>${part.label}</span>
           <div class="score-row__track"><div class="score-row__fill" style="width:${(part.value * 100).toFixed(0)}%;background:linear-gradient(90deg,#22d3ee,#a855f7)"></div></div>
           <b>${(part.value * 100).toFixed(0)}%</b>
         </div>`).join("")}
-      <div style="font-family:var(--font-mono);font-size:18px;color:var(--text-faint);margin-top:9px;line-height:1.6">
+      <div style="font-family:var(--font-mono);font-size:12.5px;color:var(--text-faint);margin-top:9px;line-height:1.6">
         Weighted from Earth Similarity Index (Schulze-Makuch 2011), habitable-zone position
         (Kopparapu 2014), equilibrium temperature, bulk density and host-star stability.
       </div>
@@ -190,9 +190,9 @@ export function detailSidebarHtml(
     <div class="detail-section resonance-card">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
         ${icon("orbit", 14)}
-        <b style="font-size:24px;color:#fff">${totalSystem >= 5 ? "Compact resonant chain" : "Multi-planet architecture"} (${totalSystem} worlds)</b>
+        <b style="font-size:17px;color:#fff">${totalSystem >= 5 ? "Compact resonant chain" : "Multi-planet architecture"} (${totalSystem} worlds)</b>
       </div>
-      <p style="margin:0;font-size:22px;line-height:1.5;color:var(--text-dim)">
+      <p style="margin:0;font-size:15.5px;line-height:1.5;color:var(--text-dim)">
         Use the planet pills on the viewport to switch focus between siblings orbiting ${escapeHtml(d.planet.hostname)} and compare their live transit dips.
       </p>
     </div>` : ""}
@@ -223,7 +223,7 @@ export function detailSidebarHtml(
         ${fact("Luminosity", star.luminosity.toFixed(star.luminosity < 1 ? 3 : 2), "L☉", star.luminosityEstimated)}
       </dl>
       ${star.hzInner !== null && star.hzOuter !== null ? `
-      <div style="margin-top:9px;padding:9px 11px;border-radius:9px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.25);font-size:22px;line-height:1.55;color:#a7f3d0">
+      <div style="margin-top:9px;padding:9px 11px;border-radius:9px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.25);font-size:15.5px;line-height:1.55;color:#a7f3d0">
         <b>Conservative HZ</b> ${star.hzInner.toFixed(2)}–${star.hzOuter.toFixed(2)} AU${hasOptimisticHz ? ` (optimistic ${star.hzInnerOptimistic!.toFixed(2)}–${star.hzOuterOptimistic!.toFixed(2)} AU)` : ""}.
         ${d.hzStatus === "inside" ? "This planet orbits inside it." : d.hzStatus === "outside-inner" ? `This planet is ${d.hzDistance?.toFixed(2)} AU too close.` : d.hzStatus === "outside-outer" ? `This planet is ${d.hzDistance?.toFixed(2)} AU too far out.` : ""}
       </div>` : ""}
@@ -232,7 +232,7 @@ export function detailSidebarHtml(
     <div class="detail-section">
       <h3>${ICONS.activity} Live transit light curve</h3>
       <div class="transit-box" id="transit-curve-host"></div>
-      <div style="font-size:21px;color:var(--text-faint);margin-top:6px;line-height:1.45">
+      <div style="font-size:14.5px;color:var(--text-faint);margin-top:6px;line-height:1.45">
         Normalized stellar flux synced with the 3D orbital phase. Phase 0.0 marks mid-transit across the host star's disc.
       </div>
     </div>
@@ -247,9 +247,9 @@ export function detailSidebarHtml(
         ${totalSpec > 0 ? fact("Transmission spec", String(transCount), "records") : ""}
         ${totalSpec > 0 ? fact("Emission spec", String(emCount), "records") : ""}
       </dl>
-      ${d.planet.disc_facility ? `<div style="font-size:22px;color:var(--text-faint);margin-top:8px">Facility: <span style="color:var(--text-dim)">${escapeHtml(d.planet.disc_facility)}</span></div>` : ""}
-      ${d.planet.disc_telescope ? `<div style="font-size:22px;color:var(--text-faint);margin-top:4px">Telescope: <span style="color:var(--text-dim)">${escapeHtml(d.planet.disc_telescope)}</span></div>` : ""}
-      ${siblings.length ? `<div style="font-size:22px;color:var(--text-faint);margin-top:6px">${siblings.length} other confirmed planet${siblings.length === 1 ? "" : "s"} in this system</div>` : ""}
+      ${d.planet.disc_facility ? `<div style="font-size:15.5px;color:var(--text-faint);margin-top:8px">Facility: <span style="color:var(--text-dim)">${escapeHtml(d.planet.disc_facility)}</span></div>` : ""}
+      ${d.planet.disc_telescope ? `<div style="font-size:15.5px;color:var(--text-faint);margin-top:4px">Telescope: <span style="color:var(--text-dim)">${escapeHtml(d.planet.disc_telescope)}</span></div>` : ""}
+      ${siblings.length ? `<div style="font-size:15.5px;color:var(--text-faint);margin-top:6px">${siblings.length} other confirmed planet${siblings.length === 1 ? "" : "s"} in this system</div>` : ""}
     </div>
 
     <div class="detail-section">
@@ -263,8 +263,8 @@ export function detailSidebarHtml(
     </div>
 
     <details class="detail-section">
-      <summary style="cursor:pointer;font-family:var(--font-mono);font-size:19px;letter-spacing:.2em;text-transform:uppercase;color:var(--text-faint)">Raw archive record</summary>
-      <pre style="margin:10px 0 0;padding:11px;background:rgba(2,6,16,.75);border:1px solid var(--line-soft);border-radius:9px;font-family:var(--font-mono);font-size:20px;color:#86efac;overflow-x:auto;line-height:1.55">${escapeHtml(JSON.stringify(d.planet, null, 2))}</pre>
+      <summary style="cursor:pointer;font-family:var(--font-mono);font-size:13.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--text-faint)">Raw archive record</summary>
+      <pre style="margin:10px 0 0;padding:11px;background:rgba(2,6,16,.75);border:1px solid var(--line-soft);border-radius:9px;font-family:var(--font-mono);font-size:14px;color:#86efac;overflow-x:auto;line-height:1.55">${escapeHtml(JSON.stringify(d.planet, null, 2))}</pre>
     </details>
   `;
 }
@@ -272,7 +272,7 @@ export function detailSidebarHtml(
 function renderTravel(d: DerivedPlanet): string {
   const pc = d.planet.sy_dist;
   if (pc === undefined || !Number.isFinite(pc) || pc <= 0) {
-    return `<p style="font-size:23px;color:var(--text-faint);margin:0">Distance is unknown (or heliocentric Solar System), so interstellar travel time is omitted.</p>`;
+    return `<p style="font-size:16px;color:var(--text-faint);margin:0">Distance is unknown (or heliocentric Solar System), so interstellar travel time is omitted.</p>`;
   }
   const ly = pcToLy(pc);
   const rows = PROPULSION.map((option) => {
@@ -284,18 +284,18 @@ function renderTravel(d: DerivedPlanet): string {
   }).join("");
 
   return `
-    <div style="font-size:23px;color:var(--text-dim);margin-bottom:9px">
+    <div style="font-size:16px;color:var(--text-dim);margin-bottom:9px">
       <b style="color:#fff">${ly.toFixed(1)} light years</b> away. Light itself needs ${formatDuration(ly)}.
     </div>
     <div class="travel-grid">${rows}</div>
     <div style="margin-top:12px">
-      <label style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:20px;color:var(--text-faint);letter-spacing:.1em;text-transform:uppercase">
+      <label style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:14px;color:var(--text-faint);letter-spacing:.1em;text-transform:uppercase">
         <span>Warp factor (TNG scale)</span><span id="warp-value" style="color:var(--cyan)">1.0</span>
       </label>
       <input class="range" type="range" id="warp-slider" min="1" max="9.9" step="0.1" value="1" aria-label="Warp factor" />
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px">
-        <span style="font-family:var(--font-mono);font-size:20px;color:var(--text-faint)" id="warp-speed">1× the speed of light</span>
-        <span style="font-family:var(--font-mono);font-size:30px;font-weight:700;color:var(--cyan)" id="warp-eta">—</span>
+        <span style="font-family:var(--font-mono);font-size:14px;color:var(--text-faint)" id="warp-speed">1× the speed of light</span>
+        <span style="font-family:var(--font-mono);font-size:21px;font-weight:700;color:var(--cyan)" id="warp-eta">—</span>
       </div>
     </div>
   `;
